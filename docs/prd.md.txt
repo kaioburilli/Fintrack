@@ -1,0 +1,165 @@
+# PRD — FinTrack
+
+| Campo | Valor |
+| --- | --- |
+| Produto | FinTrack |
+| Versão do documento | 0.1 |
+| Data | 2026-12-01 |
+| Status | Proposta inicial do MVP, para revisão |
+
+## 1. Visão do produto
+
+O FinTrack é uma aplicação de controle financeiro pessoal destinada ao registro e ao acompanhamento de despesas. O usuário poderá acessar suas informações tanto por um aplicativo mobile quanto pelo navegador, sem precisar manter cadastros independentes em cada plataforma.
+
+O produto será desenvolvido de forma incremental, como um projeto de portfólio de engenharia de software full stack, com foco na qualidade, na rastreabilidade dos requisitos e na integridade dos dados.
+
+## 2. Problema e público-alvo
+
+Pessoas que desejam organizar suas finanças pessoais podem encontrar dificuldades para registrar gastos de maneira consistente, consultar despesas anteriores e entender quanto gastaram em determinado mês.
+
+O público-alvo inicial são pessoas que desejam acompanhar despesas pessoais registradas manualmente, utilizando celulares e computadores.
+
+## 3. Objetivos do MVP
+
+- Permitir o registro manual de despesas em poucos passos.
+- Disponibilizar o histórico de despesas e a consulta por período.
+- Apresentar o total de despesas de um mês selecionado, com precisão monetária.
+- Oferecer as mesmas funcionalidades essenciais nas experiências mobile e web.
+- Manter os registros persistidos e disponíveis para consulta nas duas plataformas, quando vinculadas ao mesmo perfil ou contexto de demonstração.
+
+## 4. Escopo do MVP
+
+### 4.1 Funcionalidades incluídas
+
+| ID | Funcionalidade | Prioridade |
+| --- | --- | --- |
+| RF-001 | Cadastro manual de despesas | Obrigatória |
+| RF-002 | Listagem de despesas cadastradas | Obrigatória |
+| RF-003 | Filtro de despesas por período | Obrigatória |
+| RF-004 | Resumo mensal de despesas | Obrigatória |
+| RF-005 | Acesso às funcionalidades essenciais em mobile e web | Obrigatória |
+
+### 4.2 Fora do escopo inicial
+
+- Integrações com instituições financeiras, Open Finance e importação automática de extratos.
+- Transferências, pagamentos, PIX ou qualquer movimentação de dinheiro real.
+- Gestão de receitas, investimentos, cartões e orçamentos.
+- Edição e exclusão de despesas pela interface, até serem especificadas e aprovadas em uma próxima etapa.
+- Sincronização offline e notificações automatizadas.
+- Relatórios avançados e exportação de dados.
+
+O FinTrack registrará informações sobre despesas; não executará operações financeiras.
+
+## 5. Requisitos funcionais
+
+### RF-001 — Cadastro de despesas
+
+Como usuário, quero registrar uma despesa para manter meu histórico de gastos atualizado.
+
+O sistema deve permitir informar:
+
+| Campo | Obrigatório | Descrição |
+| --- | --- | --- |
+| Descrição | Sim | Identificação ou breve descrição da despesa. |
+| Categoria | Sim | Classificação da despesa, como alimentação ou transporte. |
+| Valor | Sim | Valor monetário da despesa em reais (BRL, premissa inicial do MVP). |
+| Data da despesa | Sim | Data em que a despesa ocorreu. |
+
+O sistema deve validar os dados, confirmar o cadastro somente após a persistência do registro e informar erros de forma compreensível. Entradas inválidas não devem gerar registros persistidos.
+
+### RF-002 — Listagem de despesas
+
+Como usuário, quero consultar minhas despesas registradas para acompanhar meu histórico.
+
+O sistema deve exibir a descrição, a categoria, o valor e a data de cada despesa. A listagem deve apresentar as despesas mais recentes primeiro, considerando a data da despesa, e informar quando não houver registros a exibir.
+
+### RF-003 — Filtro por período
+
+Como usuário, quero selecionar um intervalo de datas para acompanhar meus gastos em períodos específicos.
+
+O sistema deve permitir selecionar uma data inicial e uma data final, ambas inclusivas, exibir somente as despesas do período e oferecer uma forma de remover o filtro. Intervalos inválidos devem ser rejeitados com uma mensagem clara. A ausência de resultados não deve ser tratada como erro.
+
+### RF-004 — Resumo mensal
+
+Como usuário, quero visualizar o total de despesas de um mês para compreender meus gastos mensais.
+
+O sistema deve permitir consultar um mês e um ano, identificar o período exibido e apresentar a soma dos valores das despesas ocorridas nesse mês. O resumo deve considerar apenas as despesas desse período, independentemente do filtro aplicado à listagem.
+
+Quando não houver despesas no mês, o total deverá ser R$ 0,00.
+
+### RF-005 — Acesso multiplataforma
+
+Como usuário, quero acessar o FinTrack pelo celular e pelo navegador para gerenciar minhas despesas em diferentes dispositivos.
+
+O sistema deve disponibilizar RF-001 a RF-004 nas duas plataformas. Registros realizados em uma delas deverão ser consultáveis na outra após uma nova consulta bem-sucedida ao serviço, considerando o mesmo perfil ou contexto de demonstração.
+
+## 6. Regras de negócio
+
+| ID | Regra |
+| --- | --- |
+| RN-001 | O valor de uma despesa deve ser maior que zero e ter, no máximo, duas casas decimais. Não se deve arredondar silenciosamente uma entrada inválida. |
+| RN-002 | Descrição e categoria são obrigatórias e não podem ser vazias ou conter somente espaços. |
+| RN-003 | A data da despesa deve ser válida no calendário. Filtros e resumos utilizam essa data, não a data em que o registro foi criado. |
+| RN-004 | Na filtragem por período, a data inicial deve ser menor ou igual à data final. Despesas nas datas-limite devem ser incluídas. |
+| RN-005 | O total mensal é a soma dos valores das despesas compreendidas no mês e ano selecionados. |
+| RN-006 | O MVP utiliza exclusivamente BRL, como premissa inicial, com apresentação monetária em duas casas decimais. Conversão de moedas não faz parte do escopo. |
+
+## 7. Requisitos não funcionais
+
+| ID | Requisito | Como verificar |
+| --- | --- | --- |
+| RNF-001 | Compatibilidade multiplataforma: as funcionalidades essenciais devem funcionar em mobile e web, com interfaces adaptadas ao tamanho da tela. | Repetir os fluxos principais em um dispositivo ou emulador mobile e em um navegador definidos para o MVP. |
+| RNF-002 | Persistência e consistência: um cadastro confirmado deve continuar disponível após reabrir a aplicação e após reiniciar o serviço, sem depender exclusivamente de dados locais do cliente. | Cadastrar uma despesa, reiniciar o serviço e consultar o registro em ambas as plataformas. |
+| RNF-003 | Precisão monetária: valores devem ser preservados do cadastro à consulta e ao cálculo do resumo, sem diferenças decorrentes de aproximações numéricas. | Verificar valores decimais e somas exatas nos testes de aceitação. |
+| RNF-004 | Usabilidade: formulários e consultas devem apresentar estados de carregamento, sucesso, erro e ausência de dados quando aplicáveis. Erros de comunicação não podem ser apresentados como cadastros bem-sucedidos. | Simular operações válidas, inválidas, consultas vazias e indisponibilidade do serviço. |
+| RNF-005 | Privacidade e proteção de dados: o desenvolvimento e a demonstração inicial devem utilizar dados fictícios em ambiente controlado. O acesso público ou o uso de dados reais exige definição e validação prévias de identidade, autorização e isolamento de dados entre usuários. | Verificar as restrições do ambiente de demonstração; antes de qualquer uso real, validar os requisitos definidos no ADR de segurança. |
+| RNF-006 | Acessibilidade básica: os campos devem ter rótulos identificáveis; mensagens importantes devem ser compreensíveis sem depender exclusivamente de cores. Na web, os fluxos essenciais devem permitir navegação por teclado. | Testar o preenchimento, a consulta e os estados de erro com os recursos de interação aplicáveis à plataforma. |
+
+## 8. Critérios de aceitação do MVP
+
+Os cenários abaixo são uma referência inicial para validação. A especificação de cada funcionalidade poderá detalhar casos adicionais sem alterar o escopo aprovado.
+
+| ID | Cenário de aceitação | Rastreabilidade |
+| --- | --- | --- |
+| CA-001 | Dada uma despesa válida de R$ 85,50, com descrição, categoria e data, ao confirmar o cadastro, o sistema informa sucesso e a despesa aparece na listagem, com seu valor apresentado em reais. | RF-001, RF-002, RN-001, RN-002, RN-003, RN-006 |
+| CA-002 | Dado um valor zero, negativo ou com mais de duas casas decimais, ou um campo obrigatório inválido, ao tentar cadastrar a despesa, o sistema informa o erro e não cria o registro. | RF-001, RN-001, RN-002, RN-003 |
+| CA-003 | Dadas despesas nas datas 01/11/2026, 30/11/2026 e 01/12/2026, ao filtrar de 01/11/2026 a 30/11/2026, somente as duas despesas de novembro são exibidas, com a mais recente primeiro. Ao remover o filtro, os três registros voltam a aparecer. | RF-002, RF-003, RN-003, RN-004 |
+| CA-004 | Dado um período cuja data inicial é posterior à final, ao aplicar o filtro, o sistema informa que o intervalo é inválido. | RF-003, RN-004 |
+| CA-005 | Dadas duas despesas de novembro de R$ 85,50 e R$ 14,50 e uma despesa de dezembro de R$ 20,00, ao consultar o resumo de novembro de 2026, o total exibido é R$ 100,00. | RF-004, RN-005, RNF-003 |
+| CA-006 | Dado um mês sem despesas, ao consultar seu resumo, o sistema exibe R$ 0,00. Uma listagem sem resultados apresenta um estado vazio compreensível. | RF-002, RF-003, RF-004, RNF-004 |
+| CA-007 | Dado um registro confirmado no mobile, ao abrir ou atualizar a consulta na web utilizando o mesmo contexto de dados, o registro aparece com os mesmos valores; o fluxo inverso também funciona. | RF-005, RNF-001, RNF-002 |
+| CA-008 | Dado um registro confirmado, após reabrir a aplicação e reiniciar o serviço, o histórico e o resumo continuam consistentes. | RNF-002, RNF-003 |
+| CA-009 | Dado que o serviço está indisponível durante uma tentativa de cadastro, o usuário recebe uma indicação de falha ou de resultado pendente de confirmação, e a interface não declara sucesso sem confirmação. | RF-001, RNF-004 |
+| CA-010 | Dados os fluxos essenciais disponíveis, o usuário consegue cadastrar e consultar despesas em uma interface mobile e em um navegador, com campos rotulados e mensagens que não dependem exclusivamente de cores. Na web, os fluxos essenciais também são navegáveis por teclado. | RF-005, RNF-001, RNF-006 |
+| CA-011 | Dadas duas despesas válidas de R$ 0,10 e R$ 0,20 no mesmo mês, ao consultar o resumo correspondente, o total é exatamente R$ 0,30. | RF-004, RN-005, RN-006, RNF-003 |
+| CA-012 | Enquanto PD-001 estiver pendente, a entrega do MVP é limitada a uma demonstração controlada com dados fictícios. Uma entrega para uso real só será aceita após validação dos requisitos de proteção e isolamento de dados definidos no ADR de segurança. | RNF-005 |
+
+## 9. Decisões em aberto
+
+| ID | Questão | Momento de resolução |
+| --- | --- | --- |
+| PD-001 | O MVP será uma demonstração controlada de perfil único ou contemplará cadastro e autenticação de usuários? | Antes de especificar identidade, autorização ou acesso público. |
+| PD-002 | Quais sistemas operacionais mobile, navegadores e versões serão oficialmente suportados no primeiro lançamento? | Antes de definir a matriz de compatibilidade e validação do lançamento. |
+| PD-003 | As categorias serão predefinidas ou cadastradas pelo usuário? Quais serão os limites de texto e de valor? | Antes de aprovar a especificação de cadastro de despesas. |
+| PD-004 | Serão permitidas despesas com data futura? | Antes de aprovar a especificação de cadastro de despesas. |
+| PD-005 | Quais são as metas mensuráveis de desempenho e disponibilidade, considerando o volume esperado de dados? | Após definir os cenários de uso e medir uma linha de base. |
+
+Enquanto PD-001 não for resolvida, considerar somente cenários de desenvolvimento e demonstração com um perfil fictício, em ambiente controlado. Não presumir autorização para publicar um sistema sem proteção de dados.
+
+## 10. Definição de pronto
+
+O MVP estará concluído quando:
+
+- [ ] Os requisitos obrigatórios tiverem especificações aprovadas e critérios de aceitação atendidos.
+- [ ] Os fluxos de cadastro, listagem, filtro e resumo forem validados nas duas plataformas previstas.
+- [ ] Os testes automatizados pertinentes passarem e os cenários de aceitação tiverem evidências de validação.
+- [ ] Não houver regressões conhecidas que impeçam os fluxos essenciais nem exposição de credenciais ou dados reais.
+- [ ] A documentação de execução e as decisões arquiteturais relevantes estiverem atualizadas.
+- [ ] As decisões em aberto que condicionam o tipo de entrega tiverem sido resolvidas ou expressamente adiadas, respeitando as restrições de demonstração e privacidade.
+
+## 11. Rastreabilidade e documentação relacionada
+
+- [ADR-0001 — Escolha da stack tecnológica](adr/0001-escolha-stack-tecnologia.md): decisão técnica para atender aos requisitos deste PRD.
+- As próximas funcionalidades serão detalhadas em `specs/`, com especificação, plano técnico, tarefas e critérios de aceitação rastreáveis.
+
+Este PRD descreve o comportamento e os limites do produto. Decisões de arquitetura devem ser registradas em ADRs. Lacunas de requisito devem ser esclarecidas antes da implementação correspondente; alterações de escopo devem atualizar a documentação antes de orientar o código.
