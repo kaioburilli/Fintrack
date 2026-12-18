@@ -82,12 +82,84 @@ histórico de versionamento.
 - [Instruções para agentes](AGENTS.md)
 
 ## Execução local
+## Execução local
 
-O ambiente de desenvolvimento ainda será configurado.
+### Pré-requisitos
 
-Os pré-requisitos, versões e comandos de execução serão
-documentados após a inicialização das aplicações.
+- Git.
+- Docker Desktop em execução, utilizando containers Linux.
+- Docker Compose disponível pelo comando `docker compose`.
+- JDK 21 para o desenvolvimento do back-end.
+- Flutter no canal stable para o desenvolvimento do front-end.
 
+As aplicações ainda serão inicializadas.
+Neste estágio, o ambiente permite executar o PostgreSQL.
+
+### Configuração
+
+Na raiz do repositório, copie o arquivo de exemplo,
+caso ainda não exista um `.env`:
+
+```powershell
+Copy-Item -LiteralPath .env.example -Destination .env
+```
+
+Edite `.env` e configure uma senha local.
+Esse arquivo não deve ser versionado.
+
+Valide a configuração sem imprimir seus valores:
+
+```powershell
+docker compose config --quiet
+```
+
+### Inicialização do banco
+
+```powershell
+docker compose up -d --wait
+docker compose ps
+```
+
+O serviço `postgres` deverá aparecer como saudável.
+
+Com os valores padrão de usuário e banco, execute:
+
+```powershell
+docker compose exec postgres psql -U fintrack -d fintrack -c "SELECT 1;"
+```
+
+Se tiver alterado usuário ou banco no `.env`,
+ajuste os argumentos correspondentes.
+
+### Conexão por ferramentas locais
+
+- Host: `127.0.0.1`
+- Porta padrão: `5433`
+- Banco: valor de `POSTGRES_DB`
+- Usuário: valor de `POSTGRES_USER`
+- Senha: valor de `POSTGRES_PASSWORD`
+
+Se a porta estiver ocupada, altere `POSTGRES_PORT`
+no `.env` e execute novamente o Compose.
+
+### Logs e encerramento
+
+```powershell
+docker compose logs --tail 50 postgres
+docker compose down
+```
+
+O encerramento preserva o volume nomeado.
+A opção `down --volumes` remove os dados do ambiente.
+
+As variáveis de inicialização do PostgreSQL são aplicadas
+quando o diretório de dados está vazio. Alterar a senha
+no `.env` não modifica automaticamente a senha de um banco
+que já foi inicializado.
+
+O `.env` é utilizado pelo Docker Compose.
+A configuração do Spring Boot será realizada separadamente
+durante a inicialização do back-end.
 ## Próximas etapas
 
 - Padronizar o ambiente de desenvolvimento.

@@ -1,0 +1,50 @@
+# Variáveis e configurações locais
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Logs e arquivos temporários
+*.log
+*.tmp
+*.swp
+*~
+
+# Sistema operacional
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Configurações pessoais de IDEs
+.idea/
+*.iml
+.vscode/
+
+# Java e ferramentas de build
+target/
+.gradle/
+.classpath
+.project
+.settings/
+*.class
+
+# Dart e Flutter
+.dart_tool/
+.pub-cache/
+.pub/
+.packages
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+coverage/
+
+# Android
+**/android/local.properties
+**/android/key.properties
+*.jks
+*.keystore
+
+# iOS e macOS: arquivos gerados
+**/Pods/
+**/.symlinks/
+**/Flutter/ephemeral/

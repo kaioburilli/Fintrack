@@ -95,3 +95,16 @@ Explique o resultado em português, informando:
 - O que mudou.
 - Como foi verificado.
 - Quais pendências afetam a entrega.
+
+## Ambiente local
+
+O PostgreSQL é executado pelo Docker Compose na raiz.
+
+- Validar configuração: `docker compose config --quiet`.
+- Iniciar banco: `docker compose up -d --wait`.
+- Consultar estado: `docker compose ps`.
+- Consultar logs: `docker compose logs --tail 50 postgres`.
+- Encerrar preservando os dados: `docker compose down`.
+
+O `.env` contém configurações locais e não deve ser versionado.
+O `.env.example` documenta as variáveis necessárias.
