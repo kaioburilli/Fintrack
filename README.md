@@ -3,35 +3,29 @@
 Aplicação de controle de despesas pessoais para mobile e web,
 com Flutter, Java/Spring Boot e PostgreSQL.
 
-## Sobre o projeto
-
-O FinTrack permitirá registrar despesas, consultar o histórico
-de gastos, filtrar registros por período e acompanhar o total
-de despesas de um mês.
-
-O projeto é desenvolvido como parte de um portfólio de engenharia
-de software full stack, utilizando Spec-Driven Development
-e agentes de desenvolvimento com supervisão humana.
-
 ## Estado atual
 
-O projeto está na fase de definição de requisitos e arquitetura.
+O repositório contém o bootstrap das aplicações:
 
-A implementação do back-end e do front-end ainda não foi iniciada.
-As funcionalidades abaixo representam o escopo planejado do MVP.
+- Back-end Spring Boot com conexão PostgreSQL por variáveis de ambiente,
+  persistência JPA sem criação automática de tabelas e saúde em `/actuator/health`.
+- Front-end Flutter com tela inicial estática para Android e web.
+- PostgreSQL local executado pelo Docker Compose.
 
-## Funcionalidades do MVP
+Esta etapa ainda não implementa cadastro, autenticação, dashboard financeiro,
+despesas ou comunicação entre o front-end e a API.
+
+## Escopo planejado do MVP
 
 - Cadastro manual de despesas.
-- Listagem de despesas.
-- Filtro por período.
+- Listagem e filtro por período.
 - Resumo mensal de gastos.
-- Acesso por aplicativo mobile e navegador.
+- Acesso pelas plataformas mobile e web.
 
-O FinTrack registra informações sobre despesas.
-Não realiza pagamentos, transferências ou movimentações financeiras.
+O FinTrack registra informações de despesas. Não realiza pagamentos,
+transferências ou movimentações financeiras.
 
-## Stack definida
+## Stack
 
 | Camada | Tecnologia |
 | --- | --- |
@@ -39,130 +33,169 @@ Não realiza pagamentos, transferências ou movimentações financeiras.
 | Back-end | Java e Spring Boot |
 | Banco de dados | PostgreSQL |
 
-As justificativas e alternativas estão documentadas no
-[ADR-0001](docs/adr/0001-escolha-stack-tecnologia.md).
+## Versões do bootstrap
+
+| Componente | Versão configurada ou utilizada |
+| --- | --- |
+| Java / javac | Temurin 21.0.13.1 usado na verificação, com alvo Java 21. |
+| Spring Boot | 4.2.1 |
+| Maven e Maven Wrapper | Maven 3.10.2, Maven Wrapper 3.3.4 |
+| Flutter | 3.47.9, canal stable |
+| Dart | 3.13.7 |
+| Docker | 29.10.2 |
+| Docker Compose | 5.8.1 |
+| Imagem PostgreSQL | `postgres:18` |
 
 ## Organização do repositório
 
-O projeto adotará um monorepo.
-
 | Local | Responsabilidade |
 | --- | --- |
-| `backend/` | Aplicação Java/Spring Boot. |
-| `frontend/` | Aplicação Flutter para mobile e web. |
+| `backend/` | Aplicação Spring Boot, configuração e testes. |
+| `frontend/` | Aplicação Flutter, Android, web e testes de widget. |
 | `docs/` | Requisitos, documentação e decisões arquiteturais. |
-| `specs/` | Especificações, planos e tarefas por funcionalidade. |
-| `.github/workflows/` | Fluxos de integração contínua, quando configurados. |
-| `AGENTS.md` | Instruções para agentes de desenvolvimento. |
+| `specs/` | Especificações e planos por funcionalidade, quando criados. |
+| `.github/workflows/` | Integração contínua, quando configurada. |
+| `AGENTS.md` | Instruções de desenvolvimento e comandos do projeto. |
 
-Os diretórios de implementação serão adicionados conforme
-os componentes forem inicializados.
+## Desenvolvimento
 
-A decisão está descrita no
-[ADR-0002](docs/adr/0002-adotar-monorepo.md).
-
-## Processo de desenvolvimento
-
-Cada funcionalidade seguirá estas etapas:
-
-1. Especificação do comportamento esperado.
-2. Esclarecimento de requisitos e critérios de aceitação.
-3. Planejamento técnico.
-4. Divisão em tarefas.
-5. Implementação incremental.
-6. Testes e revisão.
-
-Requisitos, decisões e código serão mantidos no mesmo
-histórico de versionamento.
+Cada funcionalidade seguirá as etapas de especificação do comportamento,
+critérios de aceitação, planejamento técnico, implementação incremental,
+testes e revisão. Requisitos e decisões ficam no mesmo histórico do código.
 
 ## Documentação
 
 - [Requisitos do produto — PRD](docs/prd.md)
 - [Índice de decisões arquiteturais — ADRs](docs/adr/README.md)
-- [Instruções para agentes](AGENTS.md)
+- [ADR-0001 — Stack tecnológica](docs/adr/0001-escolha-stack-tecnologia.md)
+- [ADR-0002 — Monorepo](docs/adr/0002-adotar-monorepo.md)
+- [ADR-0004 — Maven](docs/adr/0004-adotar-maven.md)
+- [Instruções de desenvolvimento](AGENTS.md)
 
-## Execução local
 ## Execução local
 
 ### Pré-requisitos
 
 - Git.
-- Docker Desktop em execução, utilizando containers Linux.
-- Docker Compose disponível pelo comando `docker compose`.
-- JDK 21 para o desenvolvimento do back-end.
-- Flutter no canal stable para o desenvolvimento do front-end.
+- Docker Desktop em execução, com containers Linux e Docker Compose.
+- JDK 21 para o back-end.
+- Flutter no canal stable para o front-end.
+- Android Studio ou dispositivo Android conectado para validar Android.
 
-As aplicações ainda serão inicializadas.
-Neste estágio, o ambiente permite executar o PostgreSQL.
+### Banco de dados
 
-### Configuração
-
-Na raiz do repositório, copie o arquivo de exemplo,
-caso ainda não exista um `.env`:
+Na raiz do repositório, crie `.env` a partir do exemplo somente se ainda
+não houver um arquivo local:
 
 ```powershell
 Copy-Item -LiteralPath .env.example -Destination .env
 ```
 
-Edite `.env` e configure uma senha local.
-Esse arquivo não deve ser versionado.
-
-Valide a configuração sem imprimir seus valores:
+Configure uma senha local em `.env`. O arquivo é ignorado pelo Git e não deve
+ser versionado. Valide a configuração e inicie o PostgreSQL:
 
 ```powershell
 docker compose config --quiet
-```
-
-### Inicialização do banco
-
-```powershell
 docker compose up -d --wait
 docker compose ps
 ```
 
-O serviço `postgres` deverá aparecer como saudável.
+O mapeamento padrão publica o banco somente em `127.0.0.1:15433`.
+Se `POSTGRES_PORT` estiver configurada em `.env`, o Compose usa esse valor.
+O volume nomeado `postgres_data` é preservado por `docker compose down`.
 
-Com os valores padrão de usuário e banco, execute:
+Com os valores de exemplo, a conexão `psql` pode ser verificada assim:
 
 ```powershell
 docker compose exec postgres psql -U fintrack -d fintrack -c "SELECT 1;"
 ```
 
-Se tiver alterado usuário ou banco no `.env`,
-ajuste os argumentos correspondentes.
-
-### Conexão por ferramentas locais
-
-- Host: `127.0.0.1`
-- Porta padrão: `5433`
-- Banco: valor de `POSTGRES_DB`
-- Usuário: valor de `POSTGRES_USER`
-- Senha: valor de `POSTGRES_PASSWORD`
-
-Se a porta estiver ocupada, altere `POSTGRES_PORT`
-no `.env` e execute novamente o Compose.
-
-### Logs e encerramento
+Para logs e encerramento preservando os dados:
 
 ```powershell
 docker compose logs --tail 50 postgres
 docker compose down
 ```
 
-O encerramento preserva o volume nomeado.
-A opção `down --volumes` remove os dados do ambiente.
+### Back-end
 
-As variáveis de inicialização do PostgreSQL são aplicadas
-quando o diretório de dados está vazio. Alterar a senha
-no `.env` não modifica automaticamente a senha de um banco
-que já foi inicializado.
+Por padrão, o Spring Boot usa a porta 8080 (`http://localhost:8080`).
 
-O `.env` é utilizado pelo Docker Compose.
-A configuração do Spring Boot será realizada separadamente
-durante a inicialização do back-end.
+No PowerShell, selecione o JDK 21 antes de chamar o Maven Wrapper. Neste
+ambiente, o JDK extraído está neste caminho. Ajuste-o se a instalação estiver
+em outra pasta:
+
+```powershell
+$env:JAVA_HOME = 'C:\Program Files\Eclipse Adoptium\jdk-21.0.13.10002-hotspot'
+$env:Path = "$env:JAVA_HOME\bin;$env:Path"
+java -version
+javac -version
+```
+
+O Spring Boot não carrega automaticamente o `.env` usado pelo Docker Compose.
+O trecho abaixo importa suas variáveis para o processo PowerShell atual sem
+exibir os valores e permite ao Spring Boot conectar-se ao mesmo PostgreSQL:
+
+```powershell
+$postgres = @{}
+Get-Content .env | ForEach-Object {
+    if ($_ -match '^(POSTGRES_DB|POSTGRES_USER|POSTGRES_PASSWORD|POSTGRES_PORT)=(.*)$') {
+        $postgres[$matches[1]] = $matches[2]
+    }
+}
+$env:POSTGRES_DB = $postgres.POSTGRES_DB
+$env:POSTGRES_USER = $postgres.POSTGRES_USER
+$env:POSTGRES_PASSWORD = $postgres.POSTGRES_PASSWORD
+$env:POSTGRES_PORT = $postgres.POSTGRES_PORT
+Set-Location backend
+.\mvnw.cmd spring-boot:run
+```
+
+Em outro terminal, consulte o endpoint público de saúde:
+
+```powershell
+Invoke-RestMethod http://localhost:8080/actuator/health
+```
+
+Somente `/actuator/health` fica exposto por HTTP. A resposta pública não inclui
+detalhes internos; a saúde agrega a conexão com o banco.
+
+Para build e testes automatizados:
+
+```powershell
+Set-Location backend
+.\mvnw.cmd verify
+```
+
+O teste de inicialização usa PostgreSQL isolado em Testcontainers e não acessa
+o banco de desenvolvimento. Docker deve estar em execução.
+
+### Front-end
+
+```powershell
+Set-Location frontend
+flutter pub get
+dart format --output=none --set-exit-if-changed lib test
+flutter analyze
+flutter test
+flutter build web
+```
+
+Versione `frontend/pubspec.lock` para manter as versões resolvidas das
+dependências. Os diretórios `frontend/build/` e `frontend/.dart_tool/`
+contêm arquivos gerados e permanecem ignorados pelo Git.
+
+Para executar e conferir no navegador:
+
+```powershell
+flutter run -d web-server --web-port 3000
+```
+
+Abra `http://localhost:3000` no navegador. A porta 8080 fica reservada ao
+Spring Boot. Para Android, consulte os destinos
+disponíveis com `flutter devices` e inicie com `flutter run -d <device-id>`.
+
 ## Próximas etapas
 
-- Padronizar o ambiente de desenvolvimento.
-- Inicializar o back-end Spring Boot.
-- Inicializar o front-end Flutter.
-- Especificar e implementar a primeira funcionalidade.
+- Especificar a primeira funcionalidade do MVP e seus critérios de aceitação.
+- Implementar funcionalidades somente após esclarecer os requisitos aplicáveis.

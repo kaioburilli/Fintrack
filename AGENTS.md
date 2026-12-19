@@ -68,9 +68,78 @@ Crie os diretórios quando houver conteúdo correspondente.
   seus critérios de aceitação.
 - Informe verificações não executadas e seus motivos.
 
-As aplicações ainda não foram inicializadas.
-Os comandos de build e testes serão documentados
-após a configuração de cada componente.
+## Comandos dos componentes
+
+### Back-end
+
+Por padrão, o Spring Boot usa a porta 8080 (`http://localhost:8080`).
+
+Requer JDK 21 e Docker em execução. O Maven Wrapper 3.3.4 fixa Maven 3.10.2.
+
+No PowerShell, selecione o JDK 21 na sessão antes de usar o Maven Wrapper.
+Neste ambiente, o JDK extraído está neste caminho. Ajuste-o se necessário:
+
+```powershell
+$env:JAVA_HOME = 'C:\Program Files\Eclipse Adoptium\jdk-21.0.13.10002-hotspot'
+$env:Path = "$env:JAVA_HOME\bin;$env:Path"
+java -version
+javac -version
+```
+
+Para verificar e iniciar a aplicação:
+
+```powershell
+Set-Location backend
+.\mvnw.cmd verify
+.\mvnw.cmd spring-boot:run
+```
+
+Os testes de integração usam PostgreSQL isolado por Testcontainers;
+nunca configure os testes para acessar o banco de desenvolvimento.
+Eles requerem Docker em execução.
+
+Para executar localmente contra o PostgreSQL do Compose, forneça
+as variáveis ao processo Spring Boot no PowerShell. O Spring Boot
+não carrega automaticamente o `.env` da raiz:
+
+```powershell
+$postgres = @{}
+Get-Content .env | ForEach-Object {
+    if ($_ -match '^(POSTGRES_DB|POSTGRES_USER|POSTGRES_PASSWORD|POSTGRES_PORT)=(.*)$') {
+        $postgres[$matches[1]] = $matches[2]
+    }
+}
+$env:POSTGRES_DB = $postgres.POSTGRES_DB
+$env:POSTGRES_USER = $postgres.POSTGRES_USER
+$env:POSTGRES_PASSWORD = $postgres.POSTGRES_PASSWORD
+$env:POSTGRES_PORT = $postgres.POSTGRES_PORT
+Set-Location backend
+.\mvnw.cmd spring-boot:run
+```
+
+Esse trecho importa as variáveis para o processo PowerShell atual,
+sem exibir seus valores. Use outro terminal para consultar
+`http://localhost:8080/actuator/health`.
+
+### Front-end
+
+```powershell
+Set-Location frontend
+flutter pub get
+dart format --output=none --set-exit-if-changed lib test
+flutter analyze
+flutter test
+flutter build web
+```
+
+Para executar a aplicação web, use `flutter run -d web-server --web-port 3000`
+e abra `http://localhost:3000`. A porta 8080 fica reservada ao Spring Boot.
+Para Android, consulte `flutter devices`
+e execute `flutter run -d <device-id>` em um emulador ou dispositivo conectado.
+
+O bootstrap foi gerado com Spring Boot 4.2.1, Java 21 como versão-alvo,
+Flutter stable 3.47.9 e Dart 3.13.7. O ambiente também precisa ter
+Docker Compose para o banco e os testes de integração.
 
 ## Dados e configuração
 
@@ -81,6 +150,7 @@ após a configuração de cada componente.
 
 ## Git
 
+- Versione `frontend/pubspec.lock`; mantenha `.env`, builds e caches ignorados.
 - Crie commits e realize pushes somente quando solicitado.
 - Agrupe alterações em unidades lógicas de trabalho.
 - Utilize mensagens curtas e descritivas, em inglês.
