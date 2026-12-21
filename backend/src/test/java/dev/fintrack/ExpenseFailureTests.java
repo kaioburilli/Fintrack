@@ -42,6 +42,7 @@ class ExpenseFailureTests {
         var failure = new DataAccessResourceFailureException("private jdbc:postgresql://internal password=secret SQL");
         when(repository.save(any(Expense.class))).thenThrow(failure);
         when(repository.findAllByOrderByExpenseDateDescIdAsc()).thenThrow(failure);
+        when(repository.findAllByExpenseDateBetweenOrderByExpenseDateDescIdAsc(any(), any())).thenThrow(failure);
         assertFailures(503, "SERVICE_UNAVAILABLE", "service-unavailable");
     }
 
@@ -50,11 +51,13 @@ class ExpenseFailureTests {
         var failure = new IllegalStateException("private SQL stack trace password=secret");
         when(repository.save(any(Expense.class))).thenThrow(failure);
         when(repository.findAllByOrderByExpenseDateDescIdAsc()).thenThrow(failure);
+        when(repository.findAllByExpenseDateBetweenOrderByExpenseDateDescIdAsc(any(), any())).thenThrow(failure);
         assertFailures(500, "INTERNAL_ERROR", "internal-error");
     }
 
     private void assertFailures(int status, String code, String type) {
         for (var response : List.of(client.get().uri("/api/v1/expenses").exchange(),
+                client.get().uri("/api/v1/expenses?startDate=2026-11-01&endDate=2026-11-30").exchange(),
                 client.post().uri("/api/v1/expenses").contentType(MediaType.APPLICATION_JSON)
                         .body(Map.of("description", "Despesa fictícia", "category", "OUTROS", "amount", "35.90",
                                 "expenseDate", "2026-12-19")).exchange())) {

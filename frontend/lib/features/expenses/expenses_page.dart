@@ -18,6 +18,10 @@ class _ExpensesPageState extends State<ExpensesPage> {
   bool _loading = true;
   String? _error, _success;
   int _generation = 0;
+  final _filterForm = GlobalKey<FormState>();
+  final _startDate = TextEditingController(),
+      _endDate = TextEditingController();
+  ({String start, String end})? _period;
 
   @override
   void initState() {
@@ -34,15 +38,24 @@ class _ExpensesPageState extends State<ExpensesPage> {
     _load();
   }
 
-  Future<bool> _load() async {
+  Future<bool> _load({bool completeHistory = false}) async {
     final generation = ++_generation;
+    final period = completeHistory ? null : _period;
     setState(() {
       _loading = true;
       _error = null;
+      _items = null;
     });
     try {
-      final items = await _api.list();
-      if (mounted && generation == _generation) setState(() => _items = items);
+      final items = await _api.list(
+        startDate: period?.start,
+        endDate: period?.end,
+      );
+      if (!mounted || generation != _generation) return false;
+      setState(() {
+        _items = items;
+        if (completeHistory) _resetFilter();
+      });
       return true;
     } on ApiFailure catch (error) {
       if (mounted && generation == _generation) {
@@ -56,11 +69,59 @@ class _ExpensesPageState extends State<ExpensesPage> {
     }
   }
 
+  String? _validateDate(String? value, String label) {
+    if (value == null || value.isEmpty) return 'Informe a data $label.';
+    try {
+      civilDate(value);
+      return null;
+    } on FormatException {
+      return 'Informe uma data válida em DD/MM/AAAA.';
+    }
+  }
+
+  String? _validateEnd(String? value) {
+    final error = _validateDate(value, 'final');
+    if (error != null) return error;
+    try {
+      if (civilDate(_startDate.text).compareTo(civilDate(value!)) > 0) {
+        return 'A data inicial deve ser menor ou igual à data final.';
+      }
+    } on FormatException {
+      // The initial field reports its own error.
+    }
+    return null;
+  }
+
+  void _applyFilter() {
+    if (!_filterForm.currentState!.validate()) return;
+    _period = (
+      start: civilDate(_startDate.text),
+      end: civilDate(_endDate.text),
+    );
+    _load();
+  }
+
+  void _resetFilter() {
+    _filterForm.currentState?.reset();
+    _startDate.clear();
+    _endDate.clear();
+    _period = null;
+  }
+
+  void _clearFilter() {
+    _resetFilter();
+    _load();
+  }
+
+  String _displayDate(String value) =>
+      '${value.substring(8)}/${value.substring(5, 7)}/${value.substring(0, 4)}';
+
   Future<void> _newExpense() async {
     setState(() => _success = null);
     final created = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => ExpenseForm(api: _api, refresh: _load),
+        builder: (_) =>
+            ExpenseForm(api: _api, refresh: () => _load(completeHistory: true)),
       ),
     );
     if (!mounted || created != true) return;
@@ -71,6 +132,8 @@ class _ExpensesPageState extends State<ExpensesPage> {
   @override
   void dispose() {
     _ownedClient?.close();
+    _startDate.dispose();
+    _endDate.dispose();
     super.dispose();
   }
 
@@ -97,6 +160,58 @@ class _ExpensesPageState extends State<ExpensesPage> {
               icon: const Icon(Icons.add),
               label: const Text('Nova despesa'),
             ),
+            const SizedBox(height: 16),
+            Form(
+              key: _filterForm,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextFormField(
+                    key: const ValueKey('startDate'),
+                    controller: _startDate,
+                    keyboardType: TextInputType.datetime,
+                    decoration: const InputDecoration(
+                      labelText: 'Data inicial',
+                      hintText: 'DD/MM/AAAA',
+                      errorMaxLines: 3,
+                    ),
+                    validator: (value) => _validateDate(value, 'inicial'),
+                  ),
+                  TextFormField(
+                    key: const ValueKey('endDate'),
+                    controller: _endDate,
+                    keyboardType: TextInputType.datetime,
+                    decoration: const InputDecoration(
+                      labelText: 'Data final',
+                      hintText: 'DD/MM/AAAA',
+                      errorMaxLines: 3,
+                    ),
+                    validator: _validateEnd,
+                  ),
+                  const SizedBox(height: 16),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton(
+                        onPressed: _applyFilter,
+                        child: const Text('Filtrar'),
+                      ),
+                      TextButton(
+                        onPressed: _clearFilter,
+                        child: const Text('Limpar filtro'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    _period == null
+                        ? 'Todas as despesas'
+                        : 'Período aplicado: ${_displayDate(_period!.start)} a ${_displayDate(_period!.end)}',
+                  ),
+                ],
+              ),
+            ),
             if (_success != null)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 16),
@@ -117,9 +232,13 @@ class _ExpensesPageState extends State<ExpensesPage> {
               ),
             ],
             if (!_loading && _error == null && _items?.isEmpty == true)
-              const Padding(
-                padding: EdgeInsets.all(24),
-                child: Text('Nenhuma despesa cadastrada'),
+              Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  _period == null
+                      ? 'Nenhuma despesa cadastrada'
+                      : 'Nenhuma despesa no período selecionado',
+                ),
               ),
             for (final item in _items ?? <Expense>[])
               Card(

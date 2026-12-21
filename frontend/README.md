@@ -1,8 +1,15 @@
 # Flutter — FinTrack
 
-Interface de cadastro e listagem de despesas, ligada à API definida em
+Interface de cadastro, listagem e filtro por período, ligada à API definida em
 [OpenAPI](../specs/001-despesas/contracts/openapi.yaml). Tema Material 3
 preservado; estado local com StatefulWidget e cliente HTTP injetável.
+O [OpenAPI 002](../specs/002-filtro-periodo/contracts/openapi.yaml) amplia o GET
+com `startDate`/`endDate`. Preencha ambas as datas em `DD/MM/AAAA` e clique
+em Filtrar para enviá-las como `YYYY-MM-DD`. Atualizar/repetir e a recarga após
+cadastro mantêm o período aplicado; Limpar filtro sempre consulta tudo.
+Editar datas sem Filtrar não muda a consulta. Carregamento/erro ocultam os
+resultados anteriores; há mensagens distintas para coleção e período vazios.
+Recuperar POST incerto consulta todo o histórico e limpa o filtro só no sucesso.
 
 Inicie PostgreSQL e back-end conforme o [README da raiz](../README.md).
 Use dados fictícios. O cliente não repete POST automaticamente após falha:
@@ -64,10 +71,11 @@ forneça explicitamente API_BASE_URL. Testes usam MockClient, sem rede ou banco.
 
 ## Estado da validação
 
-Consulte o [relatório de revisão](../specs/001-despesas/validation.md). Na revisão de 2026-12-20,
-Flutter passou em formatação/análise, 20 testes controlados e build web.
-No Edge real foram verificados campos obrigatórios e falha de comunicação
-com campos preservados. Cadastro, listagem e persistência reais continuam
-bloqueados pelo motor Docker indisponível. Maven verify atual falhou por
-esse motivo. Android não foi executado: nenhum dispositivo ou AVD disponível.
-Os testes controlados não são evidência de integração real.
+Em 2026-12-21, formatação e análise passaram sem problemas, os 45 testes
+de cliente/widgets passaram e o build web foi gerado. A cobertura inclui
+cadastro, filtros, erros, POST incerto, concorrência e viewport 360 × 800.
+Consulte o [relatório 002](../specs/002-filtro-periodo/validation.md).
+Web real parcialmente verificada no Edge; faltam os demais fluxos reais e
+layout estreito no navegador. Android não executado por ausência de aparelho
+ou AVD. O [relatório 001](../specs/001-despesas/validation.md) preserva o histórico.
+MockClient e widgets não são evidência de execução em Android/API real.

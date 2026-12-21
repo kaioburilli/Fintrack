@@ -26,8 +26,32 @@ class ExpensesApi {
     this.timeout = const Duration(seconds: 15),
   }) : endpoint = Uri.parse(baseUrl).resolve('/api/v1/expenses');
 
-  Future<List<Expense>> list() async {
-    final data = await _request(false);
+  Future<List<Expense>> list({String? startDate, String? endDate}) async {
+    if (startDate != null || endDate != null) {
+      try {
+        for (final value in [startDate, endDate]) {
+          if (value == null ||
+              value.length != 10 ||
+              !RegExp(r'^[0-9]{4}-[0-9]{2}-[0-9]{2}$').hasMatch(value)) {
+            throw const FormatException();
+          }
+          civilDate(
+            '${value.substring(8)}/${value.substring(5, 7)}/${value.substring(0, 4)}',
+          );
+        }
+        if (startDate!.compareTo(endDate!) > 0) throw const FormatException();
+      } on FormatException {
+        throw const ApiFailure(
+          'Filtro inválido. Confira as datas inicial e final.',
+        );
+      }
+    }
+    final uri = startDate == null
+        ? endpoint
+        : endpoint.replace(
+            queryParameters: {'startDate': startDate, 'endDate': endDate!},
+          );
+    final data = await _request(false, null, uri);
     try {
       return (data['items'] as List)
           .map((item) => Expense.fromJson(item as Map<String, dynamic>))
@@ -52,6 +76,7 @@ class ExpensesApi {
   Future<Map<String, dynamic>> _request(
     bool post, [
     Map<String, String>? input,
+    Uri? uri,
   ]) async {
     try {
       const headers = {
@@ -65,7 +90,7 @@ class ExpensesApi {
                       headers: headers,
                       body: jsonEncode(input),
                     )
-                  : client.get(endpoint, headers: headers))
+                  : client.get(uri ?? endpoint, headers: headers))
               .timeout(timeout);
       final json =
           jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
@@ -83,7 +108,9 @@ class ExpensesApi {
               ? 'Cadastro não confirmado. Atualize o histórico antes de enviar novamente.'
               : (post
                     ? 'Cadastro rejeitado. Confira os campos e tente novamente.'
-                    : 'Não foi possível carregar as despesas.'),
+                    : (response.statusCode == 400
+                          ? 'Filtro inválido. Confira as datas inicial e final.'
+                          : 'Não foi possível carregar as despesas.')),
           fields: fields,
           uncertain: uncertain,
         );

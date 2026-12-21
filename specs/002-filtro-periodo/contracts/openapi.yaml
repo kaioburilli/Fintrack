@@ -1,0 +1,191 @@
+openapi: 3.1.1
+info:
+  title: FinTrack - Filtro de despesas por período
+  version: 0.2.0
+  summary: GET para RF-003 aprovado em 2026-12-21.
+  description: |
+    Contrato parcial aprovado, restrito ao GET /api/v1/expenses.
+    Complementa o contrato 001: POST e seus erros/regras permanecem definidos
+    em ../../001-despesas/contracts/openapi.yaml, sem alteração neste recorte.
+    Demonstração local, dados fictícios, perfil único e sem autenticação.
+
+    Nenhum limite informado preserva a listagem completa. Um par válido
+    seleciona pela data civil da despesa, com ambos os limites inclusivos,
+    inclusive se forem iguais. Datas futuras são permitidas na consulta;
+    isso não permite cadastrar despesas futuras.
+
+    Sucesso usa application/json, erros application/problem+json e todas
+    as respostas usam Cache-Control: no-store. Accept pode ser omitido;
+    clientes aceitam application/json e application/problem+json ou */*.
+    Accept incompatível com JSON gera 406 no formato de erro existente.
+    Não inclui resumo, edição, exclusão, novos filtros ou paginação.
+  x-status: accepted
+servers:
+  - url: http://localhost:8080
+    description: API local de demonstração com dados fictícios.
+security: []
+tags:
+  - name: Expenses
+    description: Consulta da coleção única de despesas fictícias.
+paths:
+  /api/v1/expenses:
+    get:
+      tags: [Expenses]
+      operationId: listExpenses
+      summary: Consultar despesas, opcionalmente por período inclusivo.
+      description: |
+        Sem startDate e endDate, retorna a listagem completa atual.
+        Com ambos, seleciona startDate <= expenseDate <= endDate no banco.
+        Retorna todos os registros correspondentes visíveis no início da
+        consulta, por expenseDate DESC e id ASC, sem corte ou paginação.
+        UUID usa ordem dos bytes, equivalente à ordem lexicográfica da
+        representação canônica minúscula, não ordem de criação.
+
+        Os parâmetros formam um par opcional: ambos ausentes ou ambos
+        presentes exatamente uma vez. Apenas um, valor vazio/sem valor,
+        repetido (mesmo igual), data inválida, ano fora de 0001 a 9999 ou
+        início posterior ao fim gera HTTP 400/INVALID_REQUEST, errors vazio.
+        A ordem dos nomes na query não importa. Não aplicar trim.
+        Desconhecidos (inclusive page/size/sort/from) e corpo no GET geram 400.
+
+        Datas civis não incluem horário nem conversão UTC. Não comparar os
+        limites com hoje: um período inteiramente futuro é válido e pode
+        retornar vazio. Nunca responder 422 por erro de filtro.
+        Dependência entre parâmetros, calendário e comparação do intervalo
+        exigem validação além dos schemas de parâmetros OpenAPI.
+
+        Ausência de resultados retorna 200 com items vazio, nunca 204/404.
+        Falha não retorna lista vazia. Não acrescentar totais ou metadados.
+      parameters:
+        - $ref: '#/components/parameters/StartDate'
+        - $ref: '#/components/parameters/EndDate'
+      responses:
+        '200':
+          description: Coleção correspondente à consulta, ordenada e possivelmente vazia.
+          headers:
+            Cache-Control:
+              $ref: '../../001-despesas/contracts/openapi.yaml#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseList'
+              examples:
+                november:
+                  summary: Consulta de 2026-11-01 a 2026-11-30 inclui ambos os limites.
+                  value:
+                    items:
+                      - id: 00000000-0000-4000-8000-000000000002
+                        description: Transporte fictício
+                        category: TRANSPORTE
+                        amount: '8.00'
+                        currency: BRL
+                        expenseDate: '2026-11-30'
+                      - id: 00000000-0000-4000-8000-000000000001
+                        description: Almoço fictício
+                        category: ALIMENTACAO
+                        amount: '35.90'
+                        currency: BRL
+                        expenseDate: '2026-11-01'
+                empty:
+                  summary: Período sem despesas ou coleção completa vazia.
+                  value:
+                    items: []
+        '400':
+          $ref: '#/components/responses/InvalidFilterRequest'
+        '406':
+          $ref: '../../001-despesas/contracts/openapi.yaml#/components/responses/NotAcceptable'
+        '500':
+          $ref: '../../001-despesas/contracts/openapi.yaml#/components/responses/InternalError'
+        '503':
+          $ref: '../../001-despesas/contracts/openapi.yaml#/components/responses/ServiceUnavailable'
+components:
+  parameters:
+    StartDate:
+      name: startDate
+      in: query
+      required: false
+      style: form
+      explode: true
+      description: |
+        Limite inicial inclusivo. Obrigatório quando endDate estiver presente;
+        ausente com endDate ausente. Exatamente uma ocorrência não vazia.
+      schema:
+        $ref: '#/components/schemas/FilterDate'
+      examples:
+        november:
+          value: '2026-11-01'
+        future:
+          value: '2099-01-01'
+    EndDate:
+      name: endDate
+      in: query
+      required: false
+      style: form
+      explode: true
+      description: |
+        Limite final inclusivo. Obrigatório quando startDate estiver presente;
+        ausente com startDate ausente. Deve ser maior ou igual a startDate.
+        Exatamente uma ocorrência não vazia; limites futuros são permitidos.
+      schema:
+        $ref: '#/components/schemas/FilterDate'
+      examples:
+        november:
+          value: '2026-11-30'
+        future:
+          value: '2099-12-31'
+  schemas:
+    FilterDate:
+      type: string
+      format: date
+      minLength: 10
+      maxLength: 10
+      pattern: '^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+      description: |
+        Data civil válida no calendário gregoriano, ano 0001 a 9999,
+        exatamente YYYY-MM-DD em ASCII. Não aceitar espaços, timestamp,
+        offset ou outros formatos. Calendário inválido gera 400.
+        Futuro permitido: não reutilizar a restrição de futuro do cadastro.
+      x-future-date-allowed: true
+      examples: ['0001-01-01', '2024-02-29', '2026-11-01', '9999-12-31']
+    ExpenseList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          description: Todos os itens correspondentes, por expenseDate DESC e id ASC.
+          items:
+            $ref: '../../001-despesas/contracts/openapi.yaml#/components/schemas/Expense'
+  responses:
+    InvalidFilterRequest:
+      description: |
+        Query incompleta, data inválida/vazia, parâmetro sem valor, repetido
+        ou desconhecido, intervalo invertido ou corpo no GET. Mantém o
+        Problem Details existente para HTTP 400, sem erros por campo e
+        sem ecoar valores recebidos. Não retorna 422 para filtros.
+      headers:
+        Cache-Control:
+          $ref: '../../001-despesas/contracts/openapi.yaml#/components/headers/NoStore'
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '../../001-despesas/contracts/openapi.yaml#/components/schemas/Problem'
+              - properties:
+                  type:
+                    const: urn:fintrack:problem:invalid-request
+                  status:
+                    const: 400
+                  code:
+                    const: INVALID_REQUEST
+                  errors:
+                    maxItems: 0
+          example:
+            type: urn:fintrack:problem:invalid-request
+            title: Requisição inválida
+            status: 400
+            detail: A estrutura da requisição não corresponde ao contrato da operação.
+            instance: /api/v1/expenses
+            code: INVALID_REQUEST
+            errors: []

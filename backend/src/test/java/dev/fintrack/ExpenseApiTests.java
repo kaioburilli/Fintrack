@@ -297,6 +297,15 @@ class ExpenseApiTests {
 
     @Test
     void allowsOnlyTheLocalWebOriginAndDoesNotExposeOtherBusinessOperations() throws Exception {
+        String filtered = PATH + "?startDate=2026-11-01&endDate=2026-11-30";
+        var filteredPreflight = send("OPTIONS", filtered, null, Map.of("Origin", "http://localhost:3000",
+                "Access-Control-Request-Method", "GET", "Access-Control-Request-Headers", "content-type"));
+        assertThat(filteredPreflight.statusCode()).isEqualTo(200);
+        assertThat(filteredPreflight.headers().firstValue("Access-Control-Allow-Origin")).contains("http://localhost:3000");
+        assertThat(filteredPreflight.headers().firstValue("Access-Control-Allow-Credentials")).isEmpty();
+        var filteredGet = send("GET", filtered, null, Map.of("Origin", "http://localhost:3000"));
+        assertThat(filteredGet.statusCode()).isEqualTo(200);
+        assertThat(filteredGet.headers().firstValue("Access-Control-Allow-Origin")).contains("http://localhost:3000");
         var preflight = send("OPTIONS", PATH, null, Map.of("Origin", "http://localhost:3000",
                 "Access-Control-Request-Method", "POST", "Access-Control-Request-Headers", "content-type"));
         assertThat(preflight.statusCode()).isEqualTo(200);
@@ -315,6 +324,80 @@ class ExpenseApiTests {
 
     private long countExpenses() {
         return jdbc.queryForObject("SELECT count(*) FROM expenses", Long.class);
+    }
+
+    // AC-FP-01/02/03/06/08/14: real PostgreSQL selection, unsigned UUID order and unchanged DTOs.
+    @Test
+    void filtersInclusiveBoundariesSameDayAndEmptyPeriodsWithoutChangingTheCollection() throws Exception {
+        for (String date : List.of("2026-10-31", "2026-11-01", "2026-11-15", "2026-11-30", "2026-12-01",
+                "2024-02-29", "0001-01-01")) {
+            assertThat(post(request("Fictícia " + date, "OUTROS", "1.00", date)).statusCode()).isEqualTo(201);
+        }
+        long count = countExpenses();
+        var response = send("GET", PATH + "?endDate=2026-11-30&startDate=2026-11-01", null, Map.of());
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertJsonHeaders(response, "application/json");
+        var body = mapper.readTree(response.body());
+        assertThat(body.propertyNames()).containsExactly("items");
+        var items = body.get("items");
+        assertThat(items.valueStream().map(item -> item.get("expenseDate").stringValue()).toList())
+                .containsExactly("2026-11-30", "2026-11-15", "2026-11-01");
+        items.valueStream().forEach(this::assertExpenseShape);
+        for (String date : List.of("0001-01-01", "2024-02-29", "2026-11-15", "2099-01-01", "9999-12-31")) {
+            var day = send("GET", PATH + "?startDate=" + date + "&endDate=" + date, null, Map.of());
+            assertThat(day.statusCode()).isEqualTo(200);
+            assertJsonHeaders(day, "application/json");
+            assertThat(mapper.readTree(day.body()).get("items").size()).isEqualTo(date.compareTo("2026-12-21") > 0 ? 0 : 1);
+        }
+        assertThat(mapper.readTree(send("GET", PATH + "?startDate=0001-01-01&endDate=9999-12-31", null, Map.of())
+                .body()).get("items").size()).isEqualTo((int) count);
+        assertThat(mapper.readTree(send("GET", PATH, null, Map.of()).body()).get("items").size()).isEqualTo((int) count);
+        assertThat(countExpenses()).isEqualTo(count);
+    }
+
+    @Test
+    void filtersMoreThan31MatchingRowsAndOrdersSameDayUuidsByUnsignedBytes() throws Exception {
+        List<String> ids = new ArrayList<>();
+        for (int index = 0; index < 40; index++) {
+            String id = (index % 2 == 0 ? "80000000" : "10000000") + "-0000-4000-8000-" + String.format("%012d", index);
+            ids.add(id);
+            jdbc.update("INSERT INTO expenses (id, description, category, amount, expense_date) VALUES (?, ?, ?, ?, ?)",
+                    UUID.fromString(id), "Fictícia", "OUTROS", new BigDecimal("1.00"), LocalDate.of(2026, 11, 15));
+        }
+        post(request("Fora", "OUTROS", "1", "2026-11-14"));
+        post(request("Fora", "OUTROS", "1", "2026-11-16"));
+        for (int attempt = 0; attempt < 2; attempt++) {
+            var response = send("GET", PATH + "?startDate=2026-11-15&endDate=2026-11-15", null, Map.of());
+            assertThat(response.statusCode()).isEqualTo(200);
+            assertThat(mapper.readTree(response.body()).get("items").valueStream()
+                    .map(item -> item.get("id").stringValue()).toList()).containsExactlyElementsOf(ids.stream().sorted().toList());
+        }
+    }
+
+    // AC-FP-05/06/07/14: all malformed filters retain the existing 400 contract.
+    @Test
+    void rejectsMalformedFiltersBodiesAndPostQueriesAndPreservesNegotiation() throws Exception {
+        for (String query : List.of("startDate=2026-11-01", "endDate=2026-11-30", "startDate=&endDate=",
+                "startDate&endDate=2026-11-30", "startDate=2026-11-01&endDate",
+                "startDate=2026-11-01&startDate=2026-11-01&endDate=2026-11-30",
+                "startDate=2026-11-01&endDate=2026-11-30&endDate=2026-12-01",
+                "startDate=2026-11-01&endDate=2026-11-30&page=0",
+                "startDate=2026-12-01&endDate=2026-11-01")) {
+            assertProblem(send("GET", PATH + "?" + query, null, Map.of()), 400, "INVALID_REQUEST", "invalid-request");
+        }
+        for (String date : List.of("", "2026-02-29", "2026-04-31", "0000-01-01", "10000-01-01", "01/11/2026",
+                "2026-1-01", "2026-01-1", "text", "%202026-11-01", "2026-11-01%20", "2026-11-01%0A",
+                "2026-11-01T00:00:00Z", "2026-11-01%2B03:00")) {
+            for (String query : List.of("startDate=" + date + "&endDate=9999-12-31", "startDate=0001-01-01&endDate=" + date)) {
+                assertProblem(send("GET", PATH + "?" + query, null, Map.of()), 400, "INVALID_REQUEST", "invalid-request");
+            }
+        }
+        String filtered = PATH + "?startDate=2026-11-01&endDate=2026-11-30";
+        assertProblem(send("GET", filtered, "{}", Map.of("Content-Type", "application/json")), 400, "INVALID_REQUEST", "invalid-request");
+        assertProblem(send("POST", filtered, mapper.writeValueAsString(validRequest()), Map.of("Content-Type", "application/json")),
+                400, "INVALID_REQUEST", "invalid-request");
+        assertProblem(send("GET", filtered, null, Map.of("Accept", "text/html")), 406, "NOT_ACCEPTABLE", "not-acceptable");
+        assertThat(countExpenses()).isZero();
     }
 
     private HttpResponse<String> post(Object body) throws Exception {

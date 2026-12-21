@@ -16,6 +16,95 @@ const item = {
   'expenseDate': '2026-12-19',
 };
 void main() {
+  test('filtered GET uses exact civil query and preserves envelope', () async {
+    final api = ExpensesApi(
+      baseUrl: 'http://example.invalid:8080',
+      client: MockClient((request) async {
+        expect(
+          request.url.toString(),
+          'http://example.invalid:8080/api/v1/expenses?startDate=0001-01-01&endDate=9999-12-31',
+        );
+        return jsonResponse(
+          jsonEncode({
+            'items': [item],
+          }),
+          200,
+        );
+      }),
+    );
+    expect(
+      (await api.list(
+        startDate: '0001-01-01',
+        endDate: '9999-12-31',
+      )).single.amount,
+      '0.10',
+    );
+  });
+  test('invalid client period never sends an unfiltered fallback', () async {
+    var requests = 0;
+    final api = ExpensesApi(
+      baseUrl: 'http://localhost',
+      client: MockClient((_) async {
+        requests++;
+        return jsonResponse('{"items":[]}', 200);
+      }),
+    );
+    for (final pair in <(String?, String?)>[
+      ('2026-11-01', null),
+      (null, '2026-11-30'),
+      ('', ''),
+      ('2026-11-30', '2026-11-01'),
+      ('2026-02-29', '2026-11-30'),
+      ('0000-01-01', '2026-11-30'),
+      ('2026-1-01', '2026-11-30'),
+      ('2026-11-01', '2026-11-30T00:00:00Z'),
+    ]) {
+      await expectLater(
+        api.list(startDate: pair.$1, endDate: pair.$2),
+        throwsA(isA<ApiFailure>()),
+      );
+    }
+    expect(requests, 0);
+  });
+  for (final response in [
+    jsonResponse('{}', 400),
+    jsonResponse('{}', 500),
+    jsonResponse('{}', 503),
+    jsonResponse('bad', 200),
+    jsonResponse('{}', 200),
+  ]) {
+    test(
+      'filtered GET failure ${response.statusCode} ${response.body} stays failure',
+      () async {
+        final api = ExpensesApi(
+          baseUrl: 'http://localhost',
+          client: MockClient((_) async => response),
+        );
+        await expectLater(
+          api.list(startDate: '2026-11-01', endDate: '2026-11-30'),
+          throwsA(isA<ApiFailure>()),
+        );
+      },
+    );
+  }
+  test('filtered GET timeout and disconnection stay failures', () async {
+    for (final disconnected in [false, true]) {
+      final pending = Completer<http.Response>();
+      final api = ExpensesApi(
+        baseUrl: 'http://localhost',
+        timeout: const Duration(milliseconds: 1),
+        client: MockClient((_) {
+          if (disconnected) throw http.ClientException('Disconnected');
+          return pending.future;
+        }),
+      );
+      await expectLater(
+        api.list(startDate: '2026-11-01', endDate: '2026-11-30'),
+        throwsA(isA<ApiFailure>()),
+      );
+      if (!disconnected) pending.complete(jsonResponse('{"items":[]}', 200));
+    }
+  });
   test('exact monetary conversion including boundaries', () {
     for (final value in ['35,90', '35.9', '35.90']) {
       expect(decimalAmount(parseCents(value)), '35.90');

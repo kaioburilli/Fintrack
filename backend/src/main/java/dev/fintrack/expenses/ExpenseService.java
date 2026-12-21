@@ -22,7 +22,15 @@ public class ExpenseService {
 
     @Transactional(readOnly = true)
     public ExpenseListResponse list() {
-        return new ExpenseListResponse(repository.findAllByOrderByExpenseDateDescIdAsc().stream()
+        return list(null, null);
+    }
+
+    @Transactional(readOnly = true)
+    public ExpenseListResponse list(String startDate, String endDate) {
+        var period = ExpensePeriod.parse(startDate, endDate);
+        var expenses = period == null ? repository.findAllByOrderByExpenseDateDescIdAsc()
+                : repository.findAllByExpenseDateBetweenOrderByExpenseDateDescIdAsc(period.startDate(), period.endDate());
+        return new ExpenseListResponse(expenses.stream()
                 .map(ExpenseResponse::from).toList());
     }
 }

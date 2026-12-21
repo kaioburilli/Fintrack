@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.web.cors.CorsUtils;
 import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
@@ -33,8 +34,14 @@ class ExpenseWebConfiguration implements WebMvcConfigurer {
             @Override
             public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler)
                     throws Exception {
+                if (CorsUtils.isPreFlightRequest(request)) return true;
                 if (request.getQueryString() != null && !request.getQueryString().isEmpty()) {
-                    throw new InvalidExpenseRequestException();
+                    var parameters = request.getParameterMap();
+                    if (!"GET".equals(request.getMethod()) || parameters.size() != 2
+                            || !parameters.containsKey("startDate") || !parameters.containsKey("endDate")
+                            || parameters.values().stream().anyMatch(values -> values.length != 1)) {
+                        throw new InvalidExpenseRequestException();
+                    }
                 }
                 if ("GET".equals(request.getMethod()) && request.getInputStream().read() != -1) {
                     throw new InvalidExpenseRequestException();
