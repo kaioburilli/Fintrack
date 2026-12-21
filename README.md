@@ -5,15 +5,18 @@ com Flutter, Java/Spring Boot e PostgreSQL.
 
 ## Estado atual
 
-O repositório contém o bootstrap das aplicações:
+O repositório contém a primeira entrega de persistência e API de despesas:
 
-- Back-end Spring Boot com conexão PostgreSQL por variáveis de ambiente,
-  persistência JPA sem criação automática de tabelas e saúde em `/actuator/health`.
-- Front-end Flutter com tela inicial estática para Android e web.
+- Back-end Spring Boot com POST e GET em `/api/v1/expenses`, DTOs e validações
+  do contrato aprovado, persistência JPA/PostgreSQL e valores monetários exatos.
+- Migração Flyway para a tabela `expenses` e Hibernate com `ddl-auto=validate`.
+- Saúde em `/actuator/health`, sem detalhes internos públicos.
+- Front-end Flutter com formulário e listagem da API, estados de carregamento, vazio e erro.
 - PostgreSQL local executado pelo Docker Compose.
 
-Esta etapa ainda não implementa cadastro, autenticação, dashboard financeiro,
-despesas ou comunicação entre o front-end e a API.
+O Flutter cadastra e lista despesas pela API; sua execução local está documentada em [frontend/README.md](frontend/README.md).
+Autenticação, edição, exclusão, filtros e resumo mensal permanecem fora desta
+entrega. A execução é local, de perfil único e somente com dados fictícios.
 
 ## Escopo planejado do MVP
 
@@ -70,6 +73,10 @@ testes e revisão. Requisitos e decisões ficam no mesmo histórico do código.
 - [ADR-0001 — Stack tecnológica](docs/adr/0001-escolha-stack-tecnologia.md)
 - [ADR-0002 — Monorepo](docs/adr/0002-adotar-monorepo.md)
 - [ADR-0004 — Maven](docs/adr/0004-adotar-maven.md)
+- [ADR-0005 — Representação monetária](docs/adr/0005-representacao-monetaria.md)
+- [ADR-0006 — Migrações Flyway](docs/adr/0006-migracoes-com-flyway.md)
+- [ADR-0007 — Contrato HTTP](docs/adr/0007-contrato-http-de-despesas.md)
+- [Especificação de despesas](specs/001-despesas/spec.md) e [OpenAPI](specs/001-despesas/contracts/openapi.yaml)
 - [Instruções de desenvolvimento](AGENTS.md)
 
 ## Execução local
@@ -119,7 +126,11 @@ docker compose down
 
 ### Back-end
 
-Por padrão, o Spring Boot usa a porta 8080 (`http://localhost:8080`).
+Por padrão, o Spring Boot usa `127.0.0.1:8080` (`http://localhost:8080`).
+Ao iniciar, Flyway aplica as migrações pendentes e Hibernate valida o schema.
+A primeira migração cria `expenses`; não recria o volume nem remove dados.
+Limpeza pelo Flyway e baseline automático permanecem desabilitados. Um schema
+preexistente sem histórico deve ser analisado antes de qualquer ajuste manual.
 
 No PowerShell, selecione o JDK 21 antes de chamar o Maven Wrapper. Neste
 ambiente, o JDK extraído está neste caminho. Ajuste-o se a instalação estiver
@@ -157,8 +168,28 @@ Em outro terminal, consulte o endpoint público de saúde:
 Invoke-RestMethod http://localhost:8080/actuator/health
 ```
 
-Somente `/actuator/health` fica exposto por HTTP. A resposta pública não inclui
-detalhes internos; a saúde agrega a conexão com o banco.
+No Actuator, somente `/actuator/health` fica exposto por HTTP. A resposta não
+inclui detalhes internos; a saúde agrega a conexão com o banco.
+
+Para cadastrar um exemplo fictício e consultar a coleção em outro terminal:
+
+```powershell
+$expenseExample = @{
+    description = 'Almoco ficticio'
+    category = 'ALIMENTACAO'
+    amount = '35.90'
+    expenseDate = '2026-12-19'
+} | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/v1/expenses -ContentType 'application/json; charset=utf-8' -Body $expenseExample
+Invoke-RestMethod http://localhost:8080/api/v1/expenses
+```
+
+POST retorna 201 após persistir. GET retorna `items`, inclusive vazio, por data
+decrescente e UUID crescente. A API recebe dinheiro como string decimal e data
+como `YYYY-MM-DD`; rejeita futuro usando `America/Sao_Paulo`. Consulte o
+[contrato](specs/001-despesas/contracts/openapi.yaml) para regras e erros.
+Não há autenticação nesta demonstração. CORS permite `http://localhost:3000`,
+sem credenciais; essa configuração não autoriza publicação ou dados reais.
 
 Para build e testes automatizados:
 
@@ -167,8 +198,12 @@ Set-Location backend
 .\mvnw.cmd verify
 ```
 
-O teste de inicialização usa PostgreSQL isolado em Testcontainers e não acessa
-o banco de desenvolvimento. Docker deve estar em execução.
+Os testes de API, migração, persistência e saúde usam PostgreSQL isolado em
+Testcontainers e não acessam `.env` ou o banco de desenvolvimento. Docker deve
+estar em execução. Os testes também verificam os limites das regras,
+preservação de centavos, ordenação e reinício do serviço sem perder registros.
+As evidências e parcelas ainda pendentes estão em
+[tasks.md](specs/001-despesas/tasks.md).
 
 ### Front-end
 
@@ -188,7 +223,7 @@ contêm arquivos gerados e permanecem ignorados pelo Git.
 Para executar e conferir no navegador:
 
 ```powershell
-flutter run -d web-server --web-port 3000
+flutter run -d web-server --web-hostname localhost --web-port 3000 --dart-define=API_BASE_URL=http://localhost:8080
 ```
 
 Abra `http://localhost:3000` no navegador. A porta 8080 fica reservada ao
@@ -197,5 +232,16 @@ disponíveis com `flutter devices` e inicie com `flutter run -d <device-id>`.
 
 ## Próximas etapas
 
-- Especificar a primeira funcionalidade do MVP e seus critérios de aceitação.
-- Implementar funcionalidades somente após esclarecer os requisitos aplicáveis.
+- Validar os fluxos implementados com API real em Android e web.
+- Validar a experiência integrada em Android e web e registrar a matriz de demonstração.
+- Especificar filtros e resumo mensal, preservando as decisões ainda abertas no PRD.
+
+## Estado da validação
+
+Consulte o [relatório de revisão](specs/001-despesas/validation.md). Na revisão de 2026-12-20,
+Flutter passou em formatação/análise, 20 testes controlados e build web.
+No Edge real foram verificados campos obrigatórios e falha de comunicação
+com campos preservados. Cadastro, listagem e persistência reais continuam
+bloqueados pelo motor Docker indisponível. Maven verify atual falhou por
+esse motivo. Android não foi executado: nenhum dispositivo ou AVD disponível.
+Os testes controlados não são evidência de integração real.

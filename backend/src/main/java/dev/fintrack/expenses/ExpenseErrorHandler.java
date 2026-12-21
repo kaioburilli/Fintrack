@@ -1,0 +1,88 @@
+package dev.fintrack.expenses;
+
+import java.sql.SQLException;
+import java.util.List;
+
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.TransientDataAccessResourceException;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+
+@RestControllerAdvice
+public class ExpenseErrorHandler extends ResponseEntityExceptionHandler {
+    @ExceptionHandler(InvalidExpenseRequestException.class)
+    ResponseEntity<Object> invalidRequest() {
+        return requestProblem(400);
+    }
+
+    @ExceptionHandler(ExpenseValidationException.class)
+    ResponseEntity<Object> invalidData(ExpenseValidationException exception) {
+        return problem(422, "validation-error", "VALIDATION_ERROR", "Dados inválidos",
+                "Corrija os campos indicados e tente novamente.", exception.getErrors());
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleExceptionInternal(Exception exception, Object body,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        return switch (status.value()) {
+            case 400, 406, 415 -> requestProblem(status.value());
+            default -> super.handleExceptionInternal(exception, body, headers, status, request);
+        };
+    }
+
+    @ExceptionHandler(Exception.class)
+    ResponseEntity<Object> serviceFailure(Exception exception) {
+        if (isStorageUnavailable(exception)) {
+            return problem(503, "service-unavailable", "SERVICE_UNAVAILABLE", "Serviço indisponível",
+                    "O serviço está temporariamente indisponível.", List.of());
+        }
+        logger.error("Falha ao processar despesas: " + exception.getClass().getSimpleName());
+        return problem(500, "internal-error", "INTERNAL_ERROR", "Falha interna",
+                "Não foi possível concluir a operação.", List.of());
+    }
+
+    private boolean isStorageUnavailable(Throwable failure) {
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            if (cause instanceof CannotCreateTransactionException
+                    || cause instanceof DataAccessResourceFailureException
+                    || cause instanceof TransientDataAccessResourceException) {
+                return true;
+            }
+            if (cause instanceof SQLException sqlException) {
+                String state = sqlException.getSQLState();
+                if (state != null && (state.startsWith("08")
+                        || List.of("57P01", "57P02", "57P03").contains(state))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private ResponseEntity<Object> requestProblem(int status) {
+        return switch (status) {
+            case 406 -> problem(406, "not-acceptable", "NOT_ACCEPTABLE", "Representação não aceita",
+                    "A operação responde em JSON; ajuste o cabeçalho Accept.", List.of());
+            case 415 -> problem(415, "unsupported-media-type", "UNSUPPORTED_MEDIA_TYPE",
+                    "Tipo de conteúdo não suportado", "Envie o corpo com Content-Type application/json.", List.of());
+            default -> problem(400, "invalid-request", "INVALID_REQUEST", "Requisição inválida",
+                    "A estrutura da requisição não corresponde ao contrato da operação.", List.of());
+        };
+    }
+
+    private ResponseEntity<Object> problem(int status, String type, String code, String title,
+            String detail, List<ExpenseFieldError> errors) {
+        ExpenseProblem body = new ExpenseProblem("urn:fintrack:problem:" + type, title, status,
+                detail, "/api/v1/expenses", code, errors);
+        return ResponseEntity.status(status).contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .cacheControl(CacheControl.noStore()).body(body);
+    }
+}

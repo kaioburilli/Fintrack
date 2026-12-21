@@ -1,0 +1,615 @@
+openapi: 3.1.1
+info:
+  title: FinTrack - Cadastro e listagem de despesas
+  version: 0.1.0
+  summary: Contrato aprovado em 2026-12-20 para a demonstração local.
+  description: |
+    Recorte de RF-001 e RF-002 para demonstração local, dados fictícios e
+    perfil único. Não autoriza publicação pública ou uso real.
+    PD-001 foi resolvida para este recorte; PD-003 e PD-004 foram aprovadas
+    no PRD em 2026-12-20. Identidade futura, PD-002 e PD-005 permanecem abertas.
+
+    Sucessos usam application/json e erros application/problem+json
+    (RFC 9457), com extensões code e errors. Accept pode ser omitido;
+    clientes devem aceitar application/json e application/problem+json
+    ou */*. Accept incompatível com JSON resulta em 406 antes de gravar;
+    esse erro também usa application/problem+json.
+
+    Dados monetários são strings decimais e datas são dias civis YYYY-MM-DD.
+    A referência de hoje é calculada uma vez por cadastro, na validação,
+    pelo servidor em America/Sao_Paulo. Não há coerção de tipos JSON.
+    Respostas usam Cache-Control: no-store.
+
+    Este contrato não inclui edição, exclusão, filtros, resumo, paginação,
+    consulta por id ou autenticação. Não há parâmetros de consulta aceitos:
+    parâmetros desconhecidos, inclusive page, size, sort e filtros, geram
+    400 nas duas operações. Preflight CORS é infraestrutura local.
+  x-status: approved
+servers:
+  - url: http://localhost:8080
+    description: API local de demonstração, sem dados reais.
+security: []
+tags:
+  - name: Expenses
+    description: Cadastro e consulta da coleção única de despesas fictícias.
+paths:
+  /api/v1/expenses:
+    post:
+      tags: [Expenses]
+      operationId: createExpense
+      summary: Cadastrar uma despesa.
+      description: |
+        Valida a entrada e retorna 201 somente após commit bem-sucedido.
+        O corpo contém exatamente description, category, amount e expenseDate.
+        Campos ausentes, nulos, tipos incorretos ou propriedades extras geram
+        400. Strings com conteúdo que viola o domínio geram 422.
+        Validar mídia e estrutura antes das regras de domínio.
+
+        Despesas de conteúdo idêntico são permitidas e recebem ids distintos.
+        POST não é idempotente; não há chave de idempotência nem retry
+        automático. Timeout, perda de conexão ou 5xx podem deixar o resultado
+        incerto para o cliente, inclusive após commit. Consultar o histórico
+        antes de um novo envio manual. Erros 400/406/415/422 não gravam despesas.
+
+        Não emitir Location: este recorte não fornece GET por identificador.
+      requestBody:
+        required: true
+        description: Objeto JSON obrigatório, sem propriedades adicionais.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateExpenseRequest'
+            examples:
+              regular:
+                summary: Descrição com espaços nas bordas e valor com duas casas.
+                value:
+                  description: '  Almoço  '
+                  category: ALIMENTACAO
+                  amount: '35.90'
+                  expenseDate: '2026-12-18'
+              integerAmount:
+                summary: Valor inteiro válido, normalizado para 35.00 na resposta.
+                value:
+                  description: Transporte fictício
+                  category: TRANSPORTE
+                  amount: '35'
+                  expenseDate: '2026-12-18'
+              oneDecimalPlace:
+                summary: Valor normalizado para 0.10 na resposta, sem arredondar.
+                value:
+                  description: Exemplo de centavos
+                  category: OUTROS
+                  amount: '0.1'
+                  expenseDate: '2026-12-18'
+      responses:
+        '201':
+          description: Despesa persistida e transação confirmada.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Expense'
+              examples:
+                created:
+                  summary: Cadastro confirmado com dados normalizados.
+                  value:
+                    id: 00000000-0000-4000-8000-000000000001
+                    description: Almoço
+                    category: ALIMENTACAO
+                    amount: '35.90'
+                    currency: BRL
+                    expenseDate: '2026-12-18'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    get:
+      tags: [Expenses]
+      operationId: listExpenses
+      summary: Consultar todas as despesas do contexto de demonstração.
+      description: |
+        Retorna todos os registros visíveis no início da consulta, sem
+        paginação, truncamento, filtros ou totalização. Ordenação obrigatória:
+        expenseDate decrescente, depois id crescente. UUID usa ordem dos bytes,
+        equivalente à ordem lexicográfica da string canônica minúscula.
+        Não é uma ordenação pelo instante de cadastro.
+
+        Sem registros, retorna 200 com items vazio; nunca 404 ou 204.
+        Não aceita corpo ou parâmetros de consulta; sua presença gera 400.
+        Uma nova consulta observa cadastros concorrentes confirmados depois
+        do início de uma consulta anterior. Falha não retorna uma lista vazia.
+      responses:
+        '200':
+          description: Coleção completa, ordenada e possivelmente vazia.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseList'
+              examples:
+                populated:
+                  summary: Data mais recente primeiro.
+                  value:
+                    items:
+                      - id: 00000000-0000-4000-8000-000000000002
+                        description: Ônibus
+                        category: TRANSPORTE
+                        amount: '8.00'
+                        currency: BRL
+                        expenseDate: '2026-12-19'
+                      - id: 00000000-0000-4000-8000-000000000001
+                        description: Almoço
+                        category: ALIMENTACAO
+                        amount: '35.90'
+                        currency: BRL
+                        expenseDate: '2026-12-18'
+                empty:
+                  summary: Ausência de despesas é um resultado bem-sucedido.
+                  value:
+                    items: []
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+components:
+  headers:
+    NoStore:
+      description: Não armazenar a resposta em cache.
+      required: true
+      schema:
+        type: string
+        const: no-store
+  schemas:
+    CreateExpenseRequest:
+      type: object
+      additionalProperties: false
+      required: [description, category, amount, expenseDate]
+      properties:
+        description:
+          $ref: '#/components/schemas/DescriptionInput'
+        category:
+          $ref: '#/components/schemas/Category'
+        amount:
+          $ref: '#/components/schemas/AmountInput'
+        expenseDate:
+          $ref: '#/components/schemas/ExpenseDate'
+    DescriptionInput:
+      type: string
+      minLength: 1
+      not:
+        pattern: '\u0000'
+      description: |
+        Obrigatória; aplicar trim antes de validar e persistir. Após trim,
+        exigir de 1 a 120 pontos de código Unicode. Preservar espaços internos,
+        acentos e caixa; não normalizar Unicode nem truncar. Rejeitar U+0000.
+        O conjunto exato de trim nas bordas é U+0009-U+000D, U+0020, U+0085,
+        U+00A0, U+1680, U+2000-U+200A, U+2028, U+2029, U+202F, U+205F, U+3000.
+
+        Não há maxLength no texto bruto: 120 caracteres cercados de espaços
+        continuam válidos. O limite após trim e o caso de somente whitespace
+        exigem validação semântica adicional ao schema.
+      x-max-length-after-trim: 120
+      examples: ['Almoço', '  Transporte  ']
+    DescriptionOutput:
+      type: string
+      minLength: 1
+      maxLength: 120
+      not:
+        pattern: '\u0000'
+      description: |
+        Descrição persistida após o trim definido em DescriptionInput,
+        não vazia, sem whitespace nas extremidades; até 120 pontos de código.
+      examples: [Almoço]
+    Category:
+      type: string
+      enum:
+        - ALIMENTACAO
+        - TRANSPORTE
+        - MORADIA
+        - SAUDE
+        - EDUCACAO
+        - LAZER
+        - OUTROS
+      description: Código exato; sem trim ou conversão de caixa.
+      examples: [ALIMENTACAO]
+    AmountInput:
+      type: string
+      minLength: 1
+      maxLength: 12
+      pattern: '^(0|[1-9][0-9]{0,8})(\.[0-9]{1,2})?$'
+      not:
+        anyOf:
+          - pattern: '^0(\.0{1,2})?$'
+          - pattern: '\s'
+      description: |
+        Decimal BRL estritamente positivo, de 0.01 até 999999999.99 inclusive.
+        Aceita inteiro, uma ou duas casas; saída sempre com duas casas.
+        Não aceitar JSON number, sinal, expoente, vírgula, espaços, agrupamento
+        ou zeros à esquerda. Terceira casa é inválida mesmo se zero.
+        Não arredondar nem truncar. Formato inválido gera INVALID_AMOUNT_FORMAT;
+        decimal com formato válido, mas zero ou acima do teto, gera
+        AMOUNT_OUT_OF_RANGE. Números negativos falham no formato sem sinal.
+      examples: ['0.01', '0.1', '35', '35.9', '35.90', '999999999.99']
+    AmountOutput:
+      type: string
+      minLength: 4
+      maxLength: 12
+      pattern: '^(0|[1-9][0-9]{0,8})\.[0-9]{2}$'
+      not:
+        anyOf:
+          - const: '0.00'
+          - pattern: '\s'
+      description: Valor BRL persistido, positivo, com exatamente duas casas.
+      examples: ['0.01', '0.10', '35.90', '999999999.99']
+    ExpenseDate:
+      type: string
+      format: date
+      minLength: 10
+      maxLength: 10
+      pattern: '^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+      description: |
+        Data civil YYYY-MM-DD, ano 0001 a 9999, válida no calendário gregoriano.
+        Não aceitar horário, offset, timestamp, espaços ou outros formatos.
+        No cadastro, não pode ser posterior à data atual de referência,
+        calculada uma vez na validação do servidor em America/Sao_Paulo.
+        Hoje é permitido. Calendário inválido/formato gera INVALID_DATE;
+        calendário válido e dia futuro gera FUTURE_DATE.
+        O teto dinâmico de hoje não é expressável neste schema estático.
+      x-reference-time-zone: America/Sao_Paulo
+      x-future-date-allowed: false
+      examples: ['2026-12-18']
+    ExpenseId:
+      type: string
+      format: uuid
+      minLength: 36
+      maxLength: 36
+      pattern: '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
+      description: UUID único, estável, gerado pelo servidor e canônico minúsculo.
+      examples: [00000000-0000-4000-8000-000000000001]
+    Expense:
+      type: object
+      additionalProperties: false
+      required: [id, description, category, amount, currency, expenseDate]
+      properties:
+        id:
+          $ref: '#/components/schemas/ExpenseId'
+        description:
+          $ref: '#/components/schemas/DescriptionOutput'
+        category:
+          $ref: '#/components/schemas/Category'
+        amount:
+          $ref: '#/components/schemas/AmountOutput'
+        currency:
+          type: string
+          const: BRL
+          description: Moeda única do contexto; não é aceita no cadastro.
+        expenseDate:
+          $ref: '#/components/schemas/ExpenseDate'
+    ExpenseList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          description: Todos os registros, por expenseDate DESC e id ASC; pode ser vazio.
+          items:
+            $ref: '#/components/schemas/Expense'
+    FieldError:
+      type: object
+      additionalProperties: false
+      required: [field, code, message]
+      properties:
+        field:
+          type: string
+          enum: [description, category, amount, expenseDate]
+        code:
+          type: string
+          enum:
+            - DESCRIPTION_REQUIRED
+            - DESCRIPTION_TOO_LONG
+            - DESCRIPTION_INVALID_CHARACTERS
+            - INVALID_CATEGORY
+            - INVALID_AMOUNT_FORMAT
+            - AMOUNT_OUT_OF_RANGE
+            - INVALID_DATE
+            - FUTURE_DATE
+        message:
+          type: string
+          minLength: 1
+          description: Mensagem compreensível em português, sem ecoar o valor recebido.
+      allOf:
+        - if:
+            properties:
+              field:
+                const: description
+          then:
+            properties:
+              code:
+                enum: [DESCRIPTION_REQUIRED, DESCRIPTION_TOO_LONG, DESCRIPTION_INVALID_CHARACTERS]
+        - if:
+            properties:
+              field:
+                const: category
+          then:
+            properties:
+              code:
+                const: INVALID_CATEGORY
+        - if:
+            properties:
+              field:
+                const: amount
+          then:
+            properties:
+              code:
+                enum: [INVALID_AMOUNT_FORMAT, AMOUNT_OUT_OF_RANGE]
+        - if:
+            properties:
+              field:
+                const: expenseDate
+          then:
+            properties:
+              code:
+                enum: [INVALID_DATE, FUTURE_DATE]
+      description: |
+        description vazia após trim gera DESCRIPTION_REQUIRED; excesso de
+        120 pontos de código, DESCRIPTION_TOO_LONG; U+0000 gera
+        DESCRIPTION_INVALID_CHARACTERS. categoria inválida gera INVALID_CATEGORY.
+        Regras monetárias e de data usam os códigos dos respectivos schemas.
+        Campos ausentes/nulos/tipos incorretos são erro estrutural 400, sem
+        FieldError. Não há ordem garantida entre erros de campos diferentes.
+    Problem:
+      type: object
+      additionalProperties: false
+      required: [type, title, status, detail, instance, code, errors]
+      properties:
+        type:
+          type: string
+          format: uri
+          description: URN estável por classe de problema; não exige endpoint HTTP adicional.
+          enum:
+            - urn:fintrack:problem:invalid-request
+            - urn:fintrack:problem:not-acceptable
+            - urn:fintrack:problem:unsupported-media-type
+            - urn:fintrack:problem:validation-error
+            - urn:fintrack:problem:internal-error
+            - urn:fintrack:problem:service-unavailable
+        title:
+          type: string
+          minLength: 1
+          description: Título legível em português.
+        status:
+          type: integer
+          enum: [400, 406, 415, 422, 500, 503]
+          description: Igual ao status HTTP da resposta.
+        detail:
+          type: string
+          minLength: 1
+          description: Explicação segura, sem SQL, stack trace, credenciais ou dados recebidos.
+        instance:
+          type: string
+          format: uri-reference
+          const: /api/v1/expenses
+          description: Caminho da operação, sem query ou dados do corpo.
+        code:
+          type: string
+          enum:
+            - INVALID_REQUEST
+            - NOT_ACCEPTABLE
+            - UNSUPPORTED_MEDIA_TYPE
+            - VALIDATION_ERROR
+            - INTERNAL_ERROR
+            - SERVICE_UNAVAILABLE
+        errors:
+          type: array
+          description: Um ou mais erros de domínio no 422; vazio nos demais status.
+          items:
+            $ref: '#/components/schemas/FieldError'
+  responses:
+    InvalidRequest:
+      description: |
+        Estrutura inválida: JSON malformado, corpo ausente/não objeto no POST,
+        campo obrigatório ausente/nulo/tipo incorreto, propriedade desconhecida,
+        query não suportada nas duas operações ou corpo no GET. Nada é gravado.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Problem'
+              - properties:
+                  type:
+                    const: urn:fintrack:problem:invalid-request
+                  status:
+                    const: 400
+                  code:
+                    const: INVALID_REQUEST
+                  errors:
+                    maxItems: 0
+          example:
+            type: urn:fintrack:problem:invalid-request
+            title: Requisição inválida
+            status: 400
+            detail: A estrutura da requisição não corresponde ao contrato da operação.
+            instance: /api/v1/expenses
+            code: INVALID_REQUEST
+            errors: []
+    NotAcceptable:
+      description: |
+        Accept não permite a representação JSON da operação. A resposta mantém
+        application/problem+json mesmo nesse caso. Nenhuma despesa é gravada.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Problem'
+              - properties:
+                  type:
+                    const: urn:fintrack:problem:not-acceptable
+                  status:
+                    const: 406
+                  code:
+                    const: NOT_ACCEPTABLE
+                  errors:
+                    maxItems: 0
+          example:
+            type: urn:fintrack:problem:not-acceptable
+            title: Representação não aceita
+            status: 406
+            detail: A operação responde em JSON; ajuste o cabeçalho Accept.
+            instance: /api/v1/expenses
+            code: NOT_ACCEPTABLE
+            errors: []
+    UnsupportedMediaType:
+      description: |
+        Content-Type do POST ausente ou diferente de application/json.
+        application/json com charset UTF-8 é permitido. Nenhuma despesa é gravada.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Problem'
+              - properties:
+                  type:
+                    const: urn:fintrack:problem:unsupported-media-type
+                  status:
+                    const: 415
+                  code:
+                    const: UNSUPPORTED_MEDIA_TYPE
+                  errors:
+                    maxItems: 0
+          example:
+            type: urn:fintrack:problem:unsupported-media-type
+            title: Tipo de conteúdo não suportado
+            status: 415
+            detail: Envie o corpo com Content-Type application/json.
+            instance: /api/v1/expenses
+            code: UNSUPPORTED_MEDIA_TYPE
+            errors: []
+    ValidationError:
+      description: |
+        Objeto estruturalmente correto com violação de domínio em uma ou mais
+        strings. Nenhuma despesa é gravada. Formato precede faixa; calendário
+        válido precede a comparação de data futura. errors contém ao menos
+        uma violação, sem ordem garantida entre campos diferentes.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Problem'
+              - properties:
+                  type:
+                    const: urn:fintrack:problem:validation-error
+                  status:
+                    const: 422
+                  code:
+                    const: VALIDATION_ERROR
+                  errors:
+                    minItems: 1
+          example:
+            type: urn:fintrack:problem:validation-error
+            title: Dados inválidos
+            status: 422
+            detail: Corrija os campos indicados e tente novamente.
+            instance: /api/v1/expenses
+            code: VALIDATION_ERROR
+            errors:
+              - field: description
+                code: DESCRIPTION_REQUIRED
+                message: Informe uma descrição com pelo menos um caractere após remover os espaços externos.
+              - field: category
+                code: INVALID_CATEGORY
+                message: Selecione uma das categorias disponíveis.
+              - field: amount
+                code: INVALID_AMOUNT_FORMAT
+                message: Informe um valor decimal sem sinal e com no máximo duas casas.
+              - field: expenseDate
+                code: FUTURE_DATE
+                message: A data da despesa não pode ser posterior ao dia atual em America/Sao_Paulo.
+    InternalError:
+      description: |
+        Falha inesperada, com detalhes internos omitidos. No POST, o cliente
+        não deve inferir ausência de gravação nem repetir automaticamente.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Problem'
+              - properties:
+                  type:
+                    const: urn:fintrack:problem:internal-error
+                  status:
+                    const: 500
+                  code:
+                    const: INTERNAL_ERROR
+                  errors:
+                    maxItems: 0
+          example:
+            type: urn:fintrack:problem:internal-error
+            title: Falha interna
+            status: 500
+            detail: Não foi possível concluir a operação.
+            instance: /api/v1/expenses
+            code: INTERNAL_ERROR
+            errors: []
+    ServiceUnavailable:
+      description: |
+        A aplicação responde, mas a dependência PostgreSQL está indisponível.
+        Se o processo/servidor estiver inacessível, pode não haver resposta
+        HTTP alguma. No POST, tratar resultado como não confirmado, sem retry
+        automático e sem prometer ausência de gravação.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Problem'
+              - properties:
+                  type:
+                    const: urn:fintrack:problem:service-unavailable
+                  status:
+                    const: 503
+                  code:
+                    const: SERVICE_UNAVAILABLE
+                  errors:
+                    maxItems: 0
+          example:
+            type: urn:fintrack:problem:service-unavailable
+            title: Serviço indisponível
+            status: 503
+            detail: O serviço está temporariamente indisponível.
+            instance: /api/v1/expenses
+            code: SERVICE_UNAVAILABLE
+            errors: []

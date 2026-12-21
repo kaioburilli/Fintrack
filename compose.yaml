@@ -10,7 +10,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no arquivo .env}
 
     ports:
-      - "127.0.0.1:15433:5433"
+      - "127.0.0.1:${POSTGRES_PORT:-15433}:5432"
 
     volumes:
       - postgres_data:/var/lib/postgresql

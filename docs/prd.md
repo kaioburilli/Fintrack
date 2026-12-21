@@ -3,9 +3,9 @@
 | Campo | Valor |
 | --- | --- |
 | Produto | FinTrack |
-| Versão do documento | 0.1 |
-| Data | 2026-12-01 |
-| Status | Proposta inicial do MVP, para revisão |
+| Versão do documento | 0.2 |
+| Data | 2026-12-20 |
+| Status | Regras do recorte 001 aprovadas; demais definições do MVP em evolução |
 
 ## 1. Visão do produto
 
@@ -73,6 +73,10 @@ Como usuário, quero consultar minhas despesas registradas para acompanhar meu h
 
 O sistema deve exibir a descrição, a categoria, o valor e a data de cada despesa. A listagem deve apresentar as despesas mais recentes primeiro, considerando a data da despesa, e informar quando não houver registros a exibir.
 
+No recorte [001 — Despesas](../specs/001-despesas/spec.md), aprovado em
+2026-12-20, o desempate é pelo identificador UUID crescente. A demonstração
+retorna todos os registros, sem paginação ou truncamento silencioso.
+
 ### RF-003 — Filtro por período
 
 Como usuário, quero selecionar um intervalo de datas para acompanhar meus gastos em períodos específicos.
@@ -97,12 +101,16 @@ O sistema deve disponibilizar RF-001 a RF-004 nas duas plataformas. Registros re
 
 | ID | Regra |
 | --- | --- |
-| RN-001 | O valor de uma despesa deve ser maior que zero e ter, no máximo, duas casas decimais. Não se deve arredondar silenciosamente uma entrada inválida. |
-| RN-002 | Descrição e categoria são obrigatórias e não podem ser vazias ou conter somente espaços. |
-| RN-003 | A data da despesa deve ser válida no calendário. Filtros e resumos utilizam essa data, não a data em que o registro foi criado. |
+| RN-001 | O valor de uma despesa deve estar entre R$ 0,01 e R$ 999.999.999,99, inclusive, com no máximo duas casas decimais. Não arredondar ou truncar uma entrada inválida, inclusive quando a terceira casa for zero. |
+| RN-002 | Descrição e categoria são obrigatórias. A descrição deve conter de 1 a 120 pontos de código Unicode após trim, preservar espaços internos e rejeitar U+0000. Categorias predefinidas: ALIMENTACAO, TRANSPORTE, MORADIA, SAUDE, EDUCACAO, LAZER e OUTROS. Códigos devem corresponder exatamente às opções. |
+| RN-003 | A data da despesa deve ser válida no calendário, com ano de 0001 a 9999, e não posterior à data atual calculada pelo servidor em America/Sao_Paulo. Hoje é permitido. Filtros e resumos utilizam essa data civil, não a data em que o registro foi criado. |
 | RN-004 | Na filtragem por período, a data inicial deve ser menor ou igual à data final. Despesas nas datas-limite devem ser incluídas. |
 | RN-005 | O total mensal é a soma dos valores das despesas compreendidas no mês e ano selecionados. |
-| RN-006 | O MVP utiliza exclusivamente BRL, como premissa inicial, com apresentação monetária em duas casas decimais. Conversão de moedas não faz parte do escopo. |
+| RN-006 | O recorte 001 utiliza exclusivamente BRL, com apresentação e saída monetária em duas casas decimais; essa moeda permanece a premissa do MVP. Na API, valores são strings decimais. Conversão de moedas não faz parte do escopo. |
+
+O conjunto exato de whitespace para trim, as representações de entrada e os
+erros estão na [especificação aprovada](../specs/001-despesas/spec.md).
+Cadastros com conteúdo igual são permitidos; não há deduplicação automática.
 
 ## 7. Requisitos não funcionais
 
@@ -134,17 +142,24 @@ Os cenários abaixo são uma referência inicial para validação. A especifica�
 | CA-011 | Dadas duas despesas válidas de R$ 0,10 e R$ 0,20 no mesmo mês, ao consultar o resumo correspondente, o total é exatamente R$ 0,30. | RF-004, RN-005, RN-006, RNF-003 |
 | CA-012 | Enquanto PD-001 estiver pendente, a entrega do MVP é limitada a uma demonstração controlada com dados fictícios. Uma entrega para uso real só será aceita após validação dos requisitos de proteção e isolamento de dados definidos no ADR de segurança. | RNF-005 |
 
-## 9. Decisões em aberto
+## 9. Decisões de produto e questões em aberto
 
-| ID | Questão | Momento de resolução |
-| --- | --- | --- |
-| PD-001 | O MVP será uma demonstração controlada de perfil único ou contemplará cadastro e autenticação de usuários? | Antes de especificar identidade, autorização ou acesso público. |
-| PD-002 | Quais sistemas operacionais mobile, navegadores e versões serão oficialmente suportados no primeiro lançamento? | Antes de definir a matriz de compatibilidade e validação do lançamento. |
-| PD-003 | As categorias serão predefinidas ou cadastradas pelo usuário? Quais serão os limites de texto e de valor? | Antes de aprovar a especificação de cadastro de despesas. |
-| PD-004 | Serão permitidas despesas com data futura? | Antes de aprovar a especificação de cadastro de despesas. |
-| PD-005 | Quais são as metas mensuráveis de desempenho e disponibilidade, considerando o volume esperado de dados? | Após definir os cenários de uso e medir uma linha de base. |
+As perguntas originais são preservadas abaixo. A aprovação de 2026-12-20
+resolve as regras de cadastro/listagem, sem concluir o MVP ou aprovar uso real.
 
-Enquanto PD-001 não for resolvida, considerar somente cenários de desenvolvimento e demonstração com um perfil fictício, em ambiente controlado. Não presumir autorização para publicar um sistema sem proteção de dados.
+| ID | Questão | Situação | Decisão ou momento de resolução |
+| --- | --- | --- | --- |
+| PD-001 | O MVP será uma demonstração controlada de perfil único ou contemplará cadastro e autenticação de usuários? | Resolvida para o recorte 001; identidade futura permanece aberta. | Aprovada demonstração local com dados fictícios, perfil único, sem autenticação ou publicação para uso real. Decidir identidade, autorização e isolamento antes de qualquer ampliação para acesso público/uso real. |
+| PD-002 | Quais sistemas operacionais mobile, navegadores e versões serão oficialmente suportados no primeiro lançamento? | Aberta. | Antes de definir a matriz de compatibilidade e validação do lançamento. |
+| PD-003 | As categorias serão predefinidas ou cadastradas pelo usuário? Quais serão os limites de texto e de valor? | Resolvida em 2026-12-20. | Sete categorias predefinidas, descrição de 1 a 120 pontos de código após trim e valor positivo até 999999999.99 BRL, conforme RN-001/RN-002 e a especificação 001. |
+| PD-004 | Serão permitidas despesas com data futura? | Resolvida em 2026-12-20. | Não. Comparar com a data atual do servidor em America/Sao_Paulo; aceitar hoje. |
+| PD-005 | Quais são as metas mensuráveis de desempenho e disponibilidade, considerando o volume esperado de dados? | Aberta. | Após definir os cenários de uso e medir uma linha de base. |
+
+Persistência, API e Flutter estão implementados; o aceite integrado continua
+bloqueado conforme [relatório de revisão](../specs/001-despesas/validation.md).
+A restrição a demonstração controlada e dados
+fictícios continua vigente. Não há aprovação de autenticação, publicação,
+uso real, matriz oficial de plataformas ou metas de desempenho.
 
 ## 10. Definição de pronto
 
@@ -160,6 +175,8 @@ O MVP estará concluído quando:
 ## 11. Rastreabilidade e documentação relacionada
 
 - [ADR-0001 — Escolha da stack tecnológica](adr/0001-escolha-stack-tecnologia.md): decisão técnica para atender aos requisitos deste PRD.
+- [Especificação 001 — Despesas](../specs/001-despesas/spec.md): regras aprovadas e rastreabilidade de RF-001/RF-002, com cobertura parcial dos critérios compostos do MVP.
+- [ADR-0005 — Dinheiro](adr/0005-representacao-monetaria.md), [ADR-0006 — Migrações](adr/0006-migracoes-com-flyway.md) e [ADR-0007 — API](adr/0007-contrato-http-de-despesas.md): decisões aceitas para a implementação do recorte.
 - As próximas funcionalidades serão detalhadas em `specs/`, com especificação, plano técnico, tarefas e critérios de aceitação rastreáveis.
 
 Este PRD descreve o comportamento e os limites do produto. Decisões de arquitetura devem ser registradas em ADRs. Lacunas de requisito devem ser esclarecidas antes da implementação correspondente; alterações de escopo devem atualizar a documentação antes de orientar o código.

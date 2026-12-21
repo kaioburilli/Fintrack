@@ -1,11 +1,7 @@
 # Decisões arquiteturais
 
-Este diretório contém os Architecture Decision Records
-(ADRs) do FinTrack.
-
-Cada ADR registra uma decisão arquitetural relevante,
-o contexto em que foi tomada, as alternativas avaliadas
-e suas consequências.
+Este diretório mantém o contexto, as alternativas e as consequências
+das decisões relevantes para a arquitetura do FinTrack.
 
 ## Índice
 
@@ -13,62 +9,41 @@ e suas consequências.
 | --- | --- | --- |
 | [0001](0001-escolha-stack-tecnologia.md) | Escolha da stack tecnológica | Aceita |
 | [0002](0002-adotar-monorepo.md) | Adoção da estrutura monorepo | Proposta |
+| [0003](0003-configurar-ambiente-local.md) | Ambiente de desenvolvimento local | Proposta |
+| [0004](0004-adotar-maven.md) | Ferramenta de build do back-end: Maven | Aceita |
+| [0005](0005-representacao-monetaria.md) | Representação monetária de despesas | Aceita |
+| [0006](0006-migracoes-com-flyway.md) | Migrações Flyway e validação do schema | Aceita |
+| [0007](0007-contrato-http-de-despesas.md) | Contrato HTTP de despesas | Aceita |
 
 ## Quando criar um ADR
 
-Criar um ADR quando uma decisão tiver impacto relevante
-na estrutura, manutenção, integração ou operação do sistema.
+Crie um ADR quando uma decisão tiver impacto relevante na estrutura,
+manutenção, integração ou operação do sistema. Exemplos incluem
+tecnologias, organização dos componentes, persistência, representação
+monetária, autenticação e contratos de comunicação.
 
-Exemplos:
-
-- Escolha de tecnologias.
-- Organização dos componentes.
-- Representação de valores monetários.
-- Estratégia de persistência.
-- Autenticação e autorização.
-- Contratos de comunicação.
-
-Ajustes locais de implementação não precisam,
-necessariamente, de um ADR.
+Ajustes locais de implementação não precisam necessariamente de um ADR.
 
 ## Convenção de nomes
 
-Utilizar numeração sequencial e um título descritivo:
-
-`NNNN-titulo-da-decisao.md`
-
-Não reutilizar números de decisões anteriores.
+Utilize numeração sequencial e um título descritivo:
+`NNNN-titulo-da-decisao.md`. Não reutilize números anteriores.
 
 ## Estrutura dos documentos
 
-Cada ADR deve apresentar:
-
-- Status e data.
-- Contexto.
-- Critérios de decisão.
-- Alternativas consideradas.
-- Decisão.
-- Justificativa.
-- Consequências e riscos.
-- Referências, quando necessárias.
+Cada ADR deve apresentar status e data, contexto, critérios de decisão,
+alternativas, decisão, justificativa, consequências e riscos e referências
+quando necessárias.
 
 ## Estados possíveis
 
 - **Proposta:** decisão em avaliação.
 - **Aceita:** decisão aprovada para orientar o projeto.
 - **Rejeitada:** proposta avaliada e não adotada.
-- **Substituída:** decisão anteriormente aceita,
-  substituída por outro ADR.
+- **Substituída:** decisão anterior substituída por outro ADR.
 
 ## Manutenção do histórico
 
-Quando uma decisão aceita precisar mudar:
-
-1. Criar um novo ADR com o contexto atualizado.
-2. Referenciar a decisão anterior.
-3. Após a aprovação, marcar o ADR anterior como substituído.
-4. Atualizar este índice.
-
-Correções editoriais e esclarecimentos podem ser feitos
-no documento existente. Mudanças na decisão devem preservar
-o histórico e a justificativa original.
+Quando uma decisão aceita precisar mudar, crie outro ADR que referencie
+a decisão anterior e atualize o índice após a aprovação. Preserve o histórico
+das decisões substituídas. Correções editoriais não alteram a decisão original.
