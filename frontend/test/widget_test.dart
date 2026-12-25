@@ -16,9 +16,35 @@ Map<String, dynamic> expense() => {
   'currency': 'BRL',
   'expenseDate': '2026-12-19',
 };
-ExpensesApi api(Future<http.Response> Function(http.Request) handler) =>
-    ExpensesApi(client: MockClient(handler), baseUrl: 'http://localhost:8080');
+ExpensesApi api(
+  Future<http.Response> Function(http.Request) handler, {
+  Future<http.Response> Function(http.Request)? summary,
+}) => ExpensesApi(
+  client: MockClient((request) async {
+    if (request.url.path == '/api/v1/expenses/summary') {
+      return summary == null
+          ? summaryResponse(request, '0.00')
+          : await summary(request);
+    }
+    return handler(request);
+  }),
+  baseUrl: 'http://localhost:8080',
+);
+
+http.Response summaryResponse(http.Request request, String total) =>
+    jsonResponse(
+      jsonEncode({
+        'year': int.parse(request.url.queryParameters['year']!),
+        'month': int.parse(request.url.queryParameters['month']!),
+        'totalAmount': total,
+        'currency': 'BRL',
+      }),
+      200,
+    );
+
 Future<void> fill(WidgetTester tester) async {
+  await tester.ensureVisible(find.text('Nova despesa'));
+  await tester.pump();
   await tester.tap(find.text('Nova despesa'));
   await tester.pumpAndSettle();
   await tester.enterText(find.byType(TextFormField).at(0), '  Almoço  ');
@@ -29,6 +55,7 @@ Future<void> fill(WidgetTester tester) async {
   await tester.enterText(find.byType(TextFormField).at(1), '35,90');
   await tester.enterText(find.byType(TextFormField).at(2), '19/12/2026');
   await tester.ensureVisible(find.text('Salvar despesa'));
+  await tester.pump();
 }
 
 void main() {
@@ -58,6 +85,7 @@ void main() {
     await tester.ensureVisible(
       find.text('Consultar histórico antes de reenviar'),
     );
+    await tester.pump();
     await tester.tap(find.text('Consultar histórico antes de reenviar'));
     await tester.pumpAndSettle();
     expect(find.text('  Almoço  '), findsOneWidget);
@@ -101,6 +129,7 @@ void main() {
   testWidgets('loading then empty list', (tester) async {
     final pending = Completer<http.Response>();
     await tester.pumpWidget(FinTrackApp(api: api((_) => pending.future)));
+    await tester.pump();
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     expect(find.text('FinTrack'), findsOneWidget);
     pending.complete(jsonResponse('{"items":[]}', 200));
@@ -125,7 +154,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Nenhuma despesa cadastrada'), findsNothing);
-    await tester.tap(find.text('Tentar novamente'));
+    final retry = find.byKey(const ValueKey('retryExpenses'));
+    await tester.ensureVisible(retry);
+    await tester.pump();
+    await tester.tap(retry);
     await tester.pumpAndSettle();
     expect(find.text('Almoço'), findsOneWidget);
     expect(find.text('R\$ 35,90'), findsOneWidget);

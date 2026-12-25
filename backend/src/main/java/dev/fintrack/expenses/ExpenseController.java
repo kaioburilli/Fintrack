@@ -32,4 +32,10 @@ public class ExpenseController {
             @RequestParam(required = false) String endDate) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.list(startDate, endDate));
     }
+
+    @GetMapping(value = "/summary", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ExpenseSummaryResponse> summary(@RequestParam String year, @RequestParam String month) {
+        var period = ExpensePeriod.parseMonth(year, month);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.summary(period));
+    }
 }

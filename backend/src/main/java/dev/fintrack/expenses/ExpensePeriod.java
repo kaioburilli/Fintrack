@@ -1,9 +1,18 @@
 package dev.fintrack.expenses;
 
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
 
 record ExpensePeriod(LocalDate startDate, LocalDate endDate) {
+    static YearMonth parseMonth(String year, String month) {
+        if (year == null || !year.matches("[0-9]{4}") || "0000".equals(year)
+                || month == null || !month.matches("[1-9]|1[0-2]")) {
+            throw new InvalidExpenseRequestException();
+        }
+        return YearMonth.of(Integer.parseInt(year), Integer.parseInt(month));
+    }
+
     static ExpensePeriod parse(String startDate, String endDate) {
         if (startDate == null && endDate == null) return null;
         LocalDate start = parseDate(startDate);

@@ -1,5 +1,9 @@
 package dev.fintrack.expenses;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.YearMonth;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,5 +36,13 @@ public class ExpenseService {
                 : repository.findAllByExpenseDateBetweenOrderByExpenseDateDescIdAsc(period.startDate(), period.endDate());
         return new ExpenseListResponse(expenses.stream()
                 .map(ExpenseResponse::from).toList());
+    }
+
+    @Transactional(readOnly = true)
+    public ExpenseSummaryResponse summary(YearMonth period) {
+        BigDecimal total = repository.sumAmountByExpenseDateBetween(period.atDay(1), period.atEndOfMonth());
+        if (total == null) total = BigDecimal.ZERO;
+        return new ExpenseSummaryResponse(period.getYear(), period.getMonthValue(),
+                total.setScale(2, RoundingMode.UNNECESSARY).toPlainString(), "BRL");
     }
 }

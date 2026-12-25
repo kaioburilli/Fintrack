@@ -13,40 +13,41 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 @RestControllerAdvice
 public class ExpenseErrorHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(InvalidExpenseRequestException.class)
-    ResponseEntity<Object> invalidRequest() {
-        return requestProblem(400);
+    ResponseEntity<Object> invalidRequest(WebRequest request) {
+        return requestProblem(400, request);
     }
 
     @ExceptionHandler(ExpenseValidationException.class)
-    ResponseEntity<Object> invalidData(ExpenseValidationException exception) {
+    ResponseEntity<Object> invalidData(ExpenseValidationException exception, WebRequest request) {
         return problem(422, "validation-error", "VALIDATION_ERROR", "Dados inválidos",
-                "Corrija os campos indicados e tente novamente.", exception.getErrors());
+                "Corrija os campos indicados e tente novamente.", exception.getErrors(), request);
     }
 
     @Override
     protected ResponseEntity<Object> handleExceptionInternal(Exception exception, Object body,
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         return switch (status.value()) {
-            case 400, 406, 415 -> requestProblem(status.value());
+            case 400, 406, 415 -> requestProblem(status.value(), request);
             default -> super.handleExceptionInternal(exception, body, headers, status, request);
         };
     }
 
     @ExceptionHandler(Exception.class)
-    ResponseEntity<Object> serviceFailure(Exception exception) {
+    ResponseEntity<Object> serviceFailure(Exception exception, WebRequest request) {
         if (isStorageUnavailable(exception)) {
             return problem(503, "service-unavailable", "SERVICE_UNAVAILABLE", "Serviço indisponível",
-                    "O serviço está temporariamente indisponível.", List.of());
+                    "O serviço está temporariamente indisponível.", List.of(), request);
         }
         logger.error("Falha ao processar despesas: " + exception.getClass().getSimpleName());
         return problem(500, "internal-error", "INTERNAL_ERROR", "Falha interna",
-                "Não foi possível concluir a operação.", List.of());
+                "Não foi possível concluir a operação.", List.of(), request);
     }
 
     private boolean isStorageUnavailable(Throwable failure) {
@@ -67,21 +68,24 @@ public class ExpenseErrorHandler extends ResponseEntityExceptionHandler {
         return false;
     }
 
-    private ResponseEntity<Object> requestProblem(int status) {
+    private ResponseEntity<Object> requestProblem(int status, WebRequest request) {
         return switch (status) {
             case 406 -> problem(406, "not-acceptable", "NOT_ACCEPTABLE", "Representação não aceita",
-                    "A operação responde em JSON; ajuste o cabeçalho Accept.", List.of());
+                    "A operação responde em JSON; ajuste o cabeçalho Accept.", List.of(), request);
             case 415 -> problem(415, "unsupported-media-type", "UNSUPPORTED_MEDIA_TYPE",
-                    "Tipo de conteúdo não suportado", "Envie o corpo com Content-Type application/json.", List.of());
+                    "Tipo de conteúdo não suportado", "Envie o corpo com Content-Type application/json.", List.of(), request);
             default -> problem(400, "invalid-request", "INVALID_REQUEST", "Requisição inválida",
-                    "A estrutura da requisição não corresponde ao contrato da operação.", List.of());
+                    "A estrutura da requisição não corresponde ao contrato da operação.", List.of(), request);
         };
     }
 
     private ResponseEntity<Object> problem(int status, String type, String code, String title,
-            String detail, List<ExpenseFieldError> errors) {
+            String detail, List<ExpenseFieldError> errors, WebRequest request) {
+        String instance = request instanceof ServletWebRequest servletRequest
+                && "/api/v1/expenses/summary".equals(servletRequest.getRequest().getServletPath())
+                ? "/api/v1/expenses/summary" : "/api/v1/expenses";
         ExpenseProblem body = new ExpenseProblem("urn:fintrack:problem:" + type, title, status,
-                detail, "/api/v1/expenses", code, errors);
+                detail, instance, code, errors);
         return ResponseEntity.status(status).contentType(MediaType.APPLICATION_PROBLEM_JSON)
                 .cacheControl(CacheControl.noStore()).body(body);
     }

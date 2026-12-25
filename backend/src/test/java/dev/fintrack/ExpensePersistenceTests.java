@@ -2,6 +2,7 @@ package dev.fintrack;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.UUID;
 
@@ -50,12 +51,15 @@ class ExpensePersistenceTests {
             service.create(new CreateExpenseRequest("Limite", "OUTROS", "999999999.99", "2026-12-19"));
             beforeRestart = service.list().items();
             assertThat(beforeRestart).hasSize(3);
+            assertThat(service.summary(YearMonth.of(2026, 12)).totalAmount()).isEqualTo("1000000000.29");
             verifyConstraints(jdbc, beforeRestart.getFirst().id());
             assertThat(jdbc.queryForObject("SELECT count(*) FROM expenses", Long.class)).isEqualTo(3);
         }
 
         try (var restarted = startApplication()) {
             assertThat(restarted.getBean(ExpenseService.class).list().items()).isEqualTo(beforeRestart);
+            assertThat(restarted.getBean(ExpenseService.class).summary(YearMonth.of(2026, 12)).totalAmount())
+                    .isEqualTo("1000000000.29");
             assertThat(restarted.getBean(Flyway.class).info().applied()).hasSize(1);
             assertThat(restarted.getBean(JdbcTemplate.class).queryForObject(
                     "SELECT count(*) FROM flyway_schema_history WHERE version = '1' AND success", Long.class)).isEqualTo(1);

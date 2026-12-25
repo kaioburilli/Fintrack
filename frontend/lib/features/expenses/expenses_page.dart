@@ -2,16 +2,32 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import 'expense.dart';
+import 'expense_summary.dart';
 import 'expenses_api.dart';
 
 class ExpensesPage extends StatefulWidget {
   final ExpensesApi? api;
-  const ExpensesPage({super.key, this.api});
+  final DateTime Function()? now;
+  const ExpensesPage({super.key, this.api, this.now});
   @override
   State<ExpensesPage> createState() => _ExpensesPageState();
 }
 
 class _ExpensesPageState extends State<ExpensesPage> {
+  static const _months = [
+    'Janeiro',
+    'Fevereiro',
+    'Março',
+    'Abril',
+    'Maio',
+    'Junho',
+    'Julho',
+    'Agosto',
+    'Setembro',
+    'Outubro',
+    'Novembro',
+    'Dezembro',
+  ];
   http.Client? _ownedClient;
   late final ExpensesApi _api;
   List<Expense>? _items;
@@ -22,6 +38,15 @@ class _ExpensesPageState extends State<ExpensesPage> {
   final _startDate = TextEditingController(),
       _endDate = TextEditingController();
   ({String start, String end})? _period;
+
+  final _summaryForm = GlobalKey<FormState>();
+  final _summaryYear = TextEditingController();
+  late int _summaryMonth;
+  late ({int year, int month}) _summaryPeriod;
+  ExpenseSummary? _summary;
+  bool _summaryLoading = true;
+  String? _summaryError;
+  int _summaryGeneration = 0;
 
   @override
   void initState() {
@@ -35,7 +60,12 @@ class _ExpensesPageState extends State<ExpensesPage> {
             defaultValue: 'http://localhost:8080',
           ),
         );
+    final today = (widget.now ?? DateTime.now)();
+    _summaryPeriod = (year: today.year, month: today.month);
+    _summaryMonth = today.month;
+    _summaryYear.text = today.year.toString().padLeft(4, '0');
     _load();
+    _loadSummary();
   }
 
   Future<bool> _load({bool completeHistory = false}) async {
@@ -67,6 +97,172 @@ class _ExpensesPageState extends State<ExpensesPage> {
         setState(() => _loading = false);
       }
     }
+  }
+
+  Future<void> _loadSummary() async {
+    final generation = ++_summaryGeneration;
+    final period = _summaryPeriod;
+    setState(() {
+      _summaryLoading = true;
+      _summaryError = null;
+      _summary = null;
+    });
+    try {
+      final summary = await _api.summary(
+        year: period.year,
+        month: period.month,
+      );
+      if (!mounted || generation != _summaryGeneration) return;
+      setState(() => _summary = summary);
+    } on ApiFailure catch (error) {
+      if (mounted && generation == _summaryGeneration) {
+        setState(() => _summaryError = error.message);
+      }
+    } finally {
+      if (mounted && generation == _summaryGeneration) {
+        setState(() => _summaryLoading = false);
+      }
+    }
+  }
+
+  String? _validateSummaryYear(String? value) {
+    if (value == null ||
+        value.length != 4 ||
+        !RegExp(r'^[0-9]{4}$').hasMatch(value) ||
+        value == '0000') {
+      return 'Use 0001–9999.';
+    }
+    return null;
+  }
+
+  void _applySummary() {
+    if (!_summaryForm.currentState!.validate()) return;
+    _summaryPeriod = (year: int.parse(_summaryYear.text), month: _summaryMonth);
+    _loadSummary();
+  }
+
+  Widget _buildSummary(BuildContext context) {
+    final theme = Theme.of(context);
+    final period = _summaryPeriod;
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Form(
+          key: _summaryForm,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Resumo mensal',
+                      style: theme.textTheme.titleMedium,
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: _loadSummary,
+                    tooltip: 'Atualizar resumo',
+                    icon: const Icon(Icons.refresh),
+                  ),
+                ],
+              ),
+              Text(
+                '${_months[period.month - 1]} de ${period.year.toString().padLeft(4, '0')}',
+                key: const ValueKey('summaryPeriod'),
+                style: theme.textTheme.bodyLarge,
+              ),
+              if (_summaryLoading)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 8),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                      SizedBox(width: 12),
+                      Flexible(child: Text('Carregando resumo mensal…')),
+                    ],
+                  ),
+                )
+              else if (_summaryError != null) ...[
+                Text(
+                  _summaryError!,
+                  style: TextStyle(color: theme.colorScheme.error),
+                ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    key: const ValueKey('retrySummary'),
+                    onPressed: _loadSummary,
+                    child: const Text(
+                      'Tentar novamente',
+                      semanticsLabel: 'Tentar novamente o resumo mensal',
+                    ),
+                  ),
+                ),
+              ] else if (_summary != null)
+                Text(
+                  _summary!.displayAmount,
+                  key: const ValueKey('summaryTotal'),
+                  semanticsLabel:
+                      'Total de despesas: ${_summary!.displayAmount}',
+                  style: theme.textTheme.headlineSmall,
+                ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 12,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  SizedBox(
+                    width: 150,
+                    child: DropdownButtonFormField<int>(
+                      key: const ValueKey('summaryMonth'),
+                      initialValue: _summaryMonth,
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: 'Mês'),
+                      items: [
+                        for (var index = 0; index < _months.length; index++)
+                          DropdownMenuItem(
+                            value: index + 1,
+                            child: Text(_months[index]),
+                          ),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) _summaryMonth = value;
+                      },
+                    ),
+                  ),
+                  SizedBox(
+                    width: 96,
+                    child: TextFormField(
+                      key: const ValueKey('summaryYear'),
+                      controller: _summaryYear,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Ano',
+                        hintText: 'AAAA',
+                        errorMaxLines: 3,
+                      ),
+                      validator: _validateSummaryYear,
+                      onFieldSubmitted: (_) => _applySummary(),
+                    ),
+                  ),
+                  FilledButton(
+                    onPressed: _applySummary,
+                    child: const Text('Consultar resumo'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   String? _validateDate(String? value, String label) {
@@ -126,7 +322,7 @@ class _ExpensesPageState extends State<ExpensesPage> {
     );
     if (!mounted || created != true) return;
     setState(() => _success = 'Despesa cadastrada com sucesso.');
-    await _load();
+    await Future.wait([_load(), _loadSummary()]);
   }
 
   @override
@@ -134,6 +330,7 @@ class _ExpensesPageState extends State<ExpensesPage> {
     _ownedClient?.close();
     _startDate.dispose();
     _endDate.dispose();
+    _summaryYear.dispose();
     super.dispose();
   }
 
@@ -160,6 +357,13 @@ class _ExpensesPageState extends State<ExpensesPage> {
               icon: const Icon(Icons.add),
               label: const Text('Nova despesa'),
             ),
+            if (_success != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: Text(_success!, semanticsLabel: _success),
+              ),
+            const SizedBox(height: 16),
+            _buildSummary(context),
             const SizedBox(height: 16),
             Form(
               key: _filterForm,
@@ -212,11 +416,6 @@ class _ExpensesPageState extends State<ExpensesPage> {
                 ],
               ),
             ),
-            if (_success != null)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                child: Text(_success!, semanticsLabel: _success),
-              ),
             if (_loading)
               const Padding(
                 padding: EdgeInsets.all(24),
@@ -227,8 +426,12 @@ class _ExpensesPageState extends State<ExpensesPage> {
                 '${_success != null ? 'Cadastro confirmado, mas a atualização da lista falhou. ' : ''}${_error!}${_items != null ? ' Histórico não atualizado.' : ''}',
               ),
               TextButton(
+                key: const ValueKey('retryExpenses'),
                 onPressed: _load,
-                child: const Text('Tentar novamente'),
+                child: const Text(
+                  'Tentar novamente',
+                  semanticsLabel: 'Tentar novamente a listagem',
+                ),
               ),
             ],
             if (!_loading && _error == null && _items?.isEmpty == true)

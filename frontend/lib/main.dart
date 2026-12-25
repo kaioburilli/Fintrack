@@ -8,8 +8,9 @@ void main() {
 }
 
 class FinTrackApp extends StatelessWidget {
-  const FinTrackApp({super.key, this.api});
+  const FinTrackApp({super.key, this.api, this.now});
   final ExpensesApi? api;
+  final DateTime Function()? now;
 
   @override
   Widget build(BuildContext context) {
@@ -23,7 +24,7 @@ class FinTrackApp extends StatelessWidget {
         scaffoldBackgroundColor: const Color(0xFFF5F8F6),
         useMaterial3: true,
       ),
-      home: ExpensesPage(api: api),
+      home: ExpensesPage(api: api, now: now),
     );
   }
 }

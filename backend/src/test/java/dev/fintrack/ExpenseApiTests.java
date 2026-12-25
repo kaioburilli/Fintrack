@@ -35,6 +35,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class ExpenseApiTests {
     private static final String PATH = "/api/v1/expenses";
+    private static final String SUMMARY_PATH = PATH + "/summary";
     private final HttpClient client = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
 
     @Value("${local.server.port}")
@@ -400,6 +401,174 @@ class ExpenseApiTests {
         assertThat(countExpenses()).isZero();
     }
 
+    @Test
+    void summarizesTheWholeMonthWithBothBoundariesAndExcludesAdjacentMonthsAndYears() throws Exception {
+        seedExpense("2026-10-31", "10.00");
+        seedExpense("2026-11-01", "85.50");
+        seedExpense("2026-11-30", "14.50");
+        seedExpense("2026-12-01", "20.00");
+        seedExpense("2025-11-01", "5.00");
+        assertSummary("year=2026&month=11", 2026, 11, "100.00");
+        assertSummary("month=12&year=2026", 2026, 12, "20.00");
+        assertSummary("year=2025&month=11", 2025, 11, "5.00");
+
+        // A filtered collection neither changes the monthly total nor loses its own contract.
+        var filtered = send("GET", PATH + "?startDate=2026-11-30&endDate=2026-11-30", null, Map.of());
+        assertThat(filtered.statusCode()).isEqualTo(200);
+        assertThat(mapper.readTree(filtered.body()).get("items").size()).isEqualTo(1);
+        assertSummary("year=2026&month=11", 2026, 11, "100.00");
+        assertThat(mapper.readTree(send("GET", PATH, null, Map.of()).body()).get("items").size()).isEqualTo(5);
+        assertThat(countExpenses()).isEqualTo(5);
+    }
+
+    @Test
+    void includesFebruaryCommonAndLeapYearBoundaries() throws Exception {
+        for (String date : List.of("2024-01-31", "2024-02-01", "2024-02-28", "2024-02-29", "2024-03-01",
+                "2026-01-31", "2026-02-01", "2026-02-28", "2026-03-01")) {
+            seedExpense(date, "1.00");
+        }
+        assertSummary("year=2024&month=2", 2024, 2, "3.00");
+        assertSummary("year=2026&month=2", 2026, 2, "2.00");
+    }
+
+    @Test
+    void separatesDecemberAndJanuaryAndIncludesAllDaysEvenBeyondTheServerClock() throws Exception {
+        // Fixtures in the isolated PostgreSQL exercise query bounds independently of POST's future-date rule.
+        seedExpense("2026-12-01", "1.00");
+        seedExpense("2026-12-31", "2.00");
+        seedExpense("2027-01-01", "4.00");
+        seedExpense("2027-01-31", "8.00");
+        seedExpense("2027-02-01", "16.00");
+        assertSummary("year=2026&month=12", 2026, 12, "3.00");
+        assertSummary("year=2027&month=1", 2027, 1, "12.00");
+        assertProblem(post(request("Futura", "OUTROS", "1.00", "2026-12-31")),
+                422, "VALIDATION_ERROR", "validation-error");
+        assertThat(countExpenses()).isEqualTo(5);
+    }
+
+    @Test
+    void summarizesExtremeYearsWithFourDigitQueryAndNumericResponse() throws Exception {
+        seedExpense("0001-01-01", "1.00");
+        seedExpense("0001-01-31", "2.00");
+        seedExpense("0001-02-01", "4.00");
+        seedExpense("9999-11-30", "8.00");
+        seedExpense("9999-12-01", "16.00");
+        seedExpense("9999-12-31", "32.00");
+        assertSummary("year=0001&month=1", 1, 1, "3.00");
+        assertSummary("year=9999&month=12", 9999, 12, "48.00");
+        assertSummary("year=0999&month=9", 999, 9, "0.00");
+    }
+
+    @Test
+    void returnsZeroForEmptyDatabaseAndEmptyMonthsIncludingFutureMonths() throws Exception {
+        assertSummary("year=2026&month=12", 2026, 12, "0.00");
+        seedExpense("2026-12-01", "1.00");
+        assertSummary("year=2026&month=11", 2026, 11, "0.00");
+        assertSummary("year=2099&month=1", 2099, 1, "0.00");
+    }
+
+    @Test
+    void calculatesExactCentavosFromConfirmedCreatesAndIncludesEveryDuplicate() throws Exception {
+        assertThat(post(request("Fictícia", "OUTROS", "0.10", "2026-12-19")).statusCode()).isEqualTo(201);
+        assertSummary("year=2026&month=12", 2026, 12, "0.10");
+        assertThat(post(request("Fictícia", "OUTROS", "0.20", "2026-12-19")).statusCode()).isEqualTo(201);
+        assertSummary("year=2026&month=12", 2026, 12, "0.30");
+        for (int index = 0; index < 40; index++) seedExpense("2026-12-19", "0.01");
+        assertSummary("year=2026&month=12", 2026, 12, "0.70");
+        assertThat(countExpenses()).isEqualTo(42);
+    }
+
+    @Test
+    void permitsTotalsAboveTheIndividualExpenseLimit() throws Exception {
+        for (int index = 0; index < 2; index++) {
+            assertThat(post(request("Máxima", "OUTROS", "999999999.99", "2026-11-30")).statusCode()).isEqualTo(201);
+        }
+        assertSummary("year=2026&month=11", 2026, 11, "1999999999.98");
+        assertThat(countExpenses()).isEqualTo(2);
+    }
+
+    @Test
+    void rejectsMalformedSummaryQueryAndBodyAndPreservesCollectionQueryRules() throws Exception {
+        for (String query : List.of("", "?", "?year=2026", "?month=12", "?year=&month=12", "?year=2026&month=",
+                "?year&month=12", "?year=2026&month", "?year=2026&year=2026&month=12",
+                "?year=2026&year=2025&month=12", "?year=2026&month=12&month=12", "?year=2026&month=12&month=1",
+                "?Year=2026&month=12", "?year=2026&Month=12", "?year=2026&month=12&startDate=2026-12-01",
+                "?year=2026&month=12&endDate=2026-12-31", "?year=2026&month=12&page=0",
+                "?year=2026&month=12&size=1", "?year=2026&month=12&sort=id",
+                "?startDate=2026-12-01&endDate=2026-12-31", "?year%5B%5D=2026&month=12")) {
+            assertSummaryBadRequest(SUMMARY_PATH + query, null);
+        }
+        assertSummaryBadRequest(SUMMARY_PATH + "?year=2026&month=12", "{}");
+        assertSummaryBadRequest(SUMMARY_PATH + "?year=2026&month=12", " ");
+        assertProblem(send("GET", PATH + "?year=2026&month=12", null, Map.of()),
+                400, "INVALID_REQUEST", "invalid-request");
+        assertProblem(send("POST", PATH + "?year=2026&month=12", mapper.writeValueAsString(validRequest()),
+                Map.of("Content-Type", "application/json")), 400, "INVALID_REQUEST", "invalid-request");
+        assertThat(countExpenses()).isZero();
+    }
+
+    @Test
+    void rejectsNoncanonicalSummaryYearAndMonthAfterUrlDecoding() throws Exception {
+        for (String year : List.of("0000", "1", "26", "02026", "10000", "%2B001", "-001", "%202026", "2026%20",
+                "2026%0A", "%EF%BC%92%EF%BC%90%EF%BC%92%EF%BC%96", "2026.0", "2026,1", "2e03", "text", "2026-12-01")) {
+            assertSummaryBadRequest(SUMMARY_PATH + "?year=" + year + "&month=12", null);
+        }
+        for (String month : List.of("0", "00", "01", "09", "13", "001", "%2B1", "-1", "%201", "1%20", "1%0A",
+                "%EF%BC%91", "1.0", "1,2", "1e1", "text", "2026-12-01")) {
+            assertSummaryBadRequest(SUMMARY_PATH + "?year=2026&month=" + month, null);
+        }
+        assertSummary("%79ear=%32%30%32%36&month=%31%32", 2026, 12, "0.00");
+        for (int month = 1; month <= 12; month++) {
+            assertSummary("year=2026&month=" + month, 2026, month, "0.00");
+        }
+    }
+
+    @Test
+    void negotiatesSummaryRepresentationAndAllowsOnlyTheLocalGetPreflight() throws Exception {
+        String path = SUMMARY_PATH + "?year=2026&month=12";
+        assertProblem(send("GET", path, null, Map.of("Accept", "text/html")),
+                406, "NOT_ACCEPTABLE", "not-acceptable", SUMMARY_PATH);
+        var response = send("GET", path, null, Map.of("Origin", "http://localhost:3000",
+                "Accept", "application/json, application/problem+json"));
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertJsonHeaders(response, "application/json");
+        assertThat(response.headers().firstValue("Access-Control-Allow-Origin")).contains("http://localhost:3000");
+        assertThat(response.headers().firstValue("Access-Control-Allow-Credentials")).isEmpty();
+        var preflight = send("OPTIONS", path, null, Map.of("Origin", "http://localhost:3000",
+                "Access-Control-Request-Method", "GET", "Access-Control-Request-Headers", "content-type,accept"));
+        assertThat(preflight.statusCode()).isEqualTo(200);
+        assertThat(preflight.headers().firstValue("Access-Control-Allow-Origin")).contains("http://localhost:3000");
+        assertThat(preflight.headers().firstValue("Access-Control-Allow-Credentials")).isEmpty();
+        var denied = send("OPTIONS", path, null, Map.of("Origin", "http://example.invalid",
+                "Access-Control-Request-Method", "GET"));
+        assertThat(denied.headers().firstValue("Access-Control-Allow-Origin")).isEmpty();
+    }
+
+    private void seedExpense(String date, String amount) {
+        jdbc.update("INSERT INTO expenses (id, description, category, amount, expense_date) VALUES (?, ?, ?, ?, ?)",
+                UUID.randomUUID(), "Despesa fictícia", "OUTROS", new BigDecimal(amount), LocalDate.parse(date));
+    }
+
+    private void assertSummary(String query, int year, int month, String total) throws Exception {
+        var response = send("GET", SUMMARY_PATH + "?" + query, null, Map.of());
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+        assertJsonHeaders(response, "application/json");
+        var body = mapper.readTree(response.body());
+        assertThat(body.propertyNames()).containsExactlyInAnyOrder("year", "month", "totalAmount", "currency");
+        assertThat(body.get("year").isIntegralNumber()).isTrue();
+        assertThat(body.get("year").intValue()).isEqualTo(year);
+        assertThat(body.get("month").isIntegralNumber()).isTrue();
+        assertThat(body.get("month").intValue()).isEqualTo(month);
+        assertThat(body.get("totalAmount").isString()).isTrue();
+        assertThat(body.get("totalAmount").stringValue()).isEqualTo(total);
+        assertThat(body.get("currency").stringValue()).isEqualTo("BRL");
+    }
+
+    private void assertSummaryBadRequest(String path, String body) throws Exception {
+        assertProblem(send("GET", path, body, Map.of("Content-Type", "application/json")),
+                400, "INVALID_REQUEST", "invalid-request", SUMMARY_PATH);
+    }
+
     private HttpResponse<String> post(Object body) throws Exception {
         return send("POST", PATH, mapper.writeValueAsString(body), Map.of("Content-Type", "application/json"));
     }
@@ -413,6 +582,10 @@ class ExpenseApiTests {
     }
 
     private JsonNode assertProblem(HttpResponse<String> response, int status, String code, String type) {
+        return assertProblem(response, status, code, type, PATH);
+    }
+
+    private JsonNode assertProblem(HttpResponse<String> response, int status, String code, String type, String instance) {
         assertThat(response.statusCode()).as(response.body()).isEqualTo(status);
         assertJsonHeaders(response, "application/problem+json");
         JsonNode body = mapper.readTree(response.body());
@@ -420,7 +593,7 @@ class ExpenseApiTests {
         assertThat(body.get("status").intValue()).isEqualTo(status);
         assertThat(body.get("type").stringValue()).isEqualTo("urn:fintrack:problem:" + type);
         assertThat(body.get("code").stringValue()).isEqualTo(code);
-        assertThat(body.get("instance").stringValue()).isEqualTo(PATH);
+        assertThat(body.get("instance").stringValue()).isEqualTo(instance);
         assertThat(body.get("title").stringValue()).isNotBlank();
         assertThat(body.get("detail").stringValue()).isNotBlank();
         assertThat(body.get("errors").isArray()).isTrue();

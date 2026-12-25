@@ -1,6 +1,6 @@
 # Flutter — FinTrack
 
-Interface de cadastro, listagem e filtro por período, ligada à API definida em
+Interface de cadastro, listagem, filtro por período e resumo mensal, ligada à API definida em
 [OpenAPI](../specs/001-despesas/contracts/openapi.yaml). Tema Material 3
 preservado; estado local com StatefulWidget e cliente HTTP injetável.
 O [OpenAPI 002](../specs/002-filtro-periodo/contracts/openapi.yaml) amplia o GET
@@ -10,6 +10,22 @@ cadastro mantêm o período aplicado; Limpar filtro sempre consulta tudo.
 Editar datas sem Filtrar não muda a consulta. Carregamento/erro ocultam os
 resultados anteriores; há mensagens distintas para coleção e período vazios.
 Recuperar POST incerto consulta todo o histórico e limpa o filtro só no sucesso.
+
+O [OpenAPI 003](../specs/003-resumo-mensal/contracts/openapi.yaml) define
+`GET /api/v1/expenses/summary` com ano de quatro dígitos e mês de 1 a 12.
+Na abertura, a tela consulta o mês atual do relógio local. Escolha Mês e Ano
+(`AAAA`, de 0001 a 9999) e clique em Consultar resumo para aplicar outro
+período, inclusive futuro. O mês e ano exibidos identificam o período
+aplicado. Atualizar resumo ou Tentar novamente repetem essa mesma consulta,
+mesmo que os controles estejam em edição.
+
+O resumo tem estado independente do filtro da listagem. Após cadastro
+confirmado, os dois GETs atualizam suas seleções aplicadas; a falha de um
+mantém a confirmação e apresenta sua própria ação de recuperação. As respostas
+atrasadas são descartadas por geração de consulta. `totalAmount` é uma string
+decimal validada, exibida com vírgula e prefixo `R$`, inclusive totais acima
+do limite individual. R$ 0,00 indica consulta bem-sucedida de mês vazio;
+carregamento ou falha ocultam o total anterior.
 
 Inicie PostgreSQL e back-end conforme o [README da raiz](../README.md).
 Use dados fictícios. O cliente não repete POST automaticamente após falha:
@@ -75,7 +91,21 @@ Em 2026-12-21, formatação e análise passaram sem problemas, os 45 testes
 de cliente/widgets passaram e o build web foi gerado. A cobertura inclui
 cadastro, filtros, erros, POST incerto, concorrência e viewport 360 × 800.
 Consulte o [relatório 002](../specs/002-filtro-periodo/validation.md).
-Web real parcialmente verificada no Edge; faltam os demais fluxos reais e
-layout estreito no navegador. Android não executado por ausência de aparelho
-ou AVD. O [relatório 001](../specs/001-despesas/validation.md) preserva o histórico.
-MockClient e widgets não são evidência de execução em Android/API real.
+Naquela revisão, a web real foi parcialmente verificada no Edge. O
+[relatório 001](../specs/001-despesas/validation.md) preserva o histórico.
+
+Em 2026-12-23, a etapa de resumo mensal passou em `flutter pub get`,
+formatação, análise estática, **69 testes** de cliente/widgets e `flutter build web`.
+Os cenários incluem seleção de períodos, zero, total superior ao limite
+individual, precisão de strings monetárias, falhas, retry, consultas fora
+de ordem, independência do filtro, atualização pós-cadastro e teclado.
+Na retomada do mesmo dia, a suíte Java completa passou com 214 testes
+PostgreSQL/Testcontainers. O Chrome isolado executou o build real contra
+API/Compose, confirmando cadastro e atualização do resumo, filtros,
+validação local/422 real, recarga e reinício, conexão recusada, retry,
+falhas isoladas após 201, recuperação de histórico após perda da resposta
+de cadastro, teclado e viewport 360 × 800. Testes de cliente/widgets com MockClient
+continuam registrados separadamente das evidências de integração real.
+Android permanece pendente por ausência de aparelho ou AVD. Consulte o
+[relatório 003](../specs/003-resumo-mensal/validation.md) para a cobertura,
+evidências e pendências do aceite multiplataforma.

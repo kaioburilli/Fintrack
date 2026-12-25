@@ -26,6 +26,11 @@ class ExpenseWebConfiguration implements WebMvcConfigurer {
                 .allowedMethods("GET", "POST")
                 .allowedHeaders("Content-Type", "Accept")
                 .allowCredentials(false);
+        registry.addMapping("/api/v1/expenses/summary")
+                .allowedOrigins("http://localhost:3000")
+                .allowedMethods("GET")
+                .allowedHeaders("Content-Type", "Accept")
+                .allowCredentials(false);
     }
 
     @Override
@@ -35,10 +40,12 @@ class ExpenseWebConfiguration implements WebMvcConfigurer {
             public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler)
                     throws Exception {
                 if (CorsUtils.isPreFlightRequest(request)) return true;
-                if (request.getQueryString() != null && !request.getQueryString().isEmpty()) {
+                boolean summary = "/api/v1/expenses/summary".equals(request.getServletPath());
+                if (summary || (request.getQueryString() != null && !request.getQueryString().isEmpty())) {
                     var parameters = request.getParameterMap();
                     if (!"GET".equals(request.getMethod()) || parameters.size() != 2
-                            || !parameters.containsKey("startDate") || !parameters.containsKey("endDate")
+                            || !parameters.containsKey(summary ? "year" : "startDate")
+                            || !parameters.containsKey(summary ? "month" : "endDate")
                             || parameters.values().stream().anyMatch(values -> values.length != 1)) {
                         throw new InvalidExpenseRequestException();
                     }
@@ -48,6 +55,6 @@ class ExpenseWebConfiguration implements WebMvcConfigurer {
                 }
                 return true;
             }
-        }).addPathPatterns("/api/v1/expenses");
+        }).addPathPatterns("/api/v1/expenses", "/api/v1/expenses/summary");
     }
 }

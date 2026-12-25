@@ -16,12 +16,16 @@ Future<void> dates(
   String last = '30/11/2026',
 ]) async {
   await tester.ensureVisible(start);
+  await tester.pump();
   await tester.enterText(start, first);
+  await tester.ensureVisible(end);
+  await tester.pump();
   await tester.enterText(end, last);
 }
 
 Future<void> press(WidgetTester tester, String label) async {
   await tester.ensureVisible(find.text(label));
+  await tester.pump();
   await tester.tap(find.text(label));
   await tester.pumpAndSettle();
 }
@@ -369,6 +373,7 @@ void main() {
       await dates(tester);
       await press(tester, 'Filtrar');
       await tester.ensureVisible(find.text('Nova despesa'));
+      await tester.pump();
       await tester.tap(find.text('Nova despesa'));
       await tester.pumpAndSettle();
       await tester.pageBack();

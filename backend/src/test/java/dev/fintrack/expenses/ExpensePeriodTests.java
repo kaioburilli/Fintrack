@@ -1,6 +1,7 @@
 package dev.fintrack.expenses;
 
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -42,5 +43,29 @@ class ExpensePeriodTests {
                     .isEqualTo(new ExpensePeriod(LocalDate.parse(value), LocalDate.parse(value)));
         }
         assertThat(ExpensePeriod.parse("0001-01-01", "9999-12-31")).isNotNull();
+    }
+
+    @ParameterizedTest
+    @MethodSource("invalidMonths")
+    void rejectsInvalidSummaryMonth(String year, String month) {
+        assertThatThrownBy(() -> ExpensePeriod.parseMonth(year, month))
+                .isInstanceOf(InvalidExpenseRequestException.class);
+    }
+
+    static Stream<Arguments> invalidMonths() {
+        return Stream.concat(
+                Stream.of(null, "", "0000", "1", "10000", "+001", "-001", "2026 ", "2026\n", "２０２６")
+                        .map(value -> Arguments.of(value, "12")),
+                Stream.of(null, "", "0", "01", "13", "+1", "-1", "1 ", "1\n", "１")
+                        .map(value -> Arguments.of("2026", value)));
+    }
+
+    @Test
+    void acceptsTheWholeYearRangeAndDerivesInclusiveCalendarMonthBounds() {
+        assertThat(ExpensePeriod.parseMonth("0001", "1").atDay(1)).isEqualTo(LocalDate.of(1, 1, 1));
+        assertThat(ExpensePeriod.parseMonth("9999", "12").atEndOfMonth()).isEqualTo(LocalDate.of(9999, 12, 31));
+        assertThat(ExpensePeriod.parseMonth("2024", "2").atEndOfMonth()).isEqualTo(LocalDate.of(2024, 2, 29));
+        assertThat(ExpensePeriod.parseMonth("2026", "2").atEndOfMonth()).isEqualTo(LocalDate.of(2026, 2, 28));
+        assertThat(ExpensePeriod.parseMonth("0999", "9")).isEqualTo(YearMonth.of(999, 9));
     }
 }
