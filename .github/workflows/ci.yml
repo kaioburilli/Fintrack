@@ -1,0 +1,63 @@
+name: FinTrack
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - run: docker info --format '{{.ServerVersion}}'
+      - run: sh ./mvnw -B verify
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: surefire
+          path: backend/target/surefire-reports/*.xml
+          retention-days: 7
+
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.9'
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: dart format --output=none --set-exit-if-changed lib test
+      - run: flutter analyze --no-pub
+      - run: flutter test --no-pub --reporter expanded --file-reporter json:test-results.json
+      - run: flutter build web --no-pub
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: flutter-tests
+          path: frontend/test-results.json
+          retention-days: 7
