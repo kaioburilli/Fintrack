@@ -3,11 +3,17 @@
 | Campo | Valor |
 | --- | --- |
 | Produto | FinTrack |
-| Versão do documento | 0.2 |
-| Data | 2026-12-20 |
-| Status | Regras do recorte 001 aprovadas; demais definições do MVP em evolução |
+| Versão do documento | 0.5 (evolução 005 aprovada) |
+| Data | 2026-12-26 |
+| Status | Regras do recorte 001 e evolução 005 aprovadas; aceite multiplataforma pendente |
 
 ## 1. Visão do produto
+
+Evolução aprovada em 2026-12-26: ampliar o acompanhamento de despesas para
+controle de receitas efetivamente recebidas e despesas, com resultado mensal.
+A seção 12 registra essa ampliação e sua aprovação. As seções 2–11 preservam
+o escopo e o histórico anterior; a exclusão inicial de receitas na seção 4.2
+não é apagada; a aprovação da evolução não altera esse histórico.
 
 O FinTrack é uma aplicação de controle financeiro pessoal destinada ao registro e ao acompanhamento de despesas. O usuário poderá acessar suas informações tanto por um aplicativo mobile quanto pelo navegador, sem precisar manter cadastros independentes em cada plataforma.
 
@@ -180,3 +186,35 @@ O MVP estará concluído quando:
 - As próximas funcionalidades serão detalhadas em `specs/`, com especificação, plano técnico, tarefas e critérios de aceitação rastreáveis.
 
 Este PRD descreve o comportamento e os limites do produto. Decisões de arquitetura devem ser registradas em ADRs. Lacunas de requisito devem ser esclarecidas antes da implementação correspondente; alterações de escopo devem atualizar a documentação antes de orientar o código.
+
+## 12. Evolução proposta — Receitas e resultado financeiro mensal
+
+**Status: evolução aprovada em 2026-12-26 pelo responsável pelo produto nesta sessão. Implementação autorizada; aceite registrado separadamente.**
+O MVP original excluía gestão de receitas. A nova entrega aprovada acrescenta-as,
+preservando RF-001–005, RN-001–006, contratos de despesas e specs anteriores.
+Esta seção amplia o escopo a partir da aprovação; não altera retroativamente
+o significado das entregas 001–004 ou suas evidências e pendências.
+
+| ID novo | Requisito aprovado em 2026-12-26 |
+| --- | --- |
+| RF-006 | Cadastrar receitas efetivamente recebidas, com descrição, categoria predefinida, valor BRL e data de recebimento; confirmar após persistência. |
+| RF-007 | Listar receitas completas ou por período inclusivo, ordenadas por data de recebimento decrescente e UUID crescente, com estados e filtros próprios. |
+| RF-008 | Consultar total de receitas, total de despesas e resultado do mês (receitas menos despesas), do mesmo mês selecionado, independente dos filtros das duas listagens. Uma única seção mensal e seletor compartilhado substituem a apresentação anterior; endpoint de resumo de despesas permanece disponível. |
+| RN-007 | Receita adota descrição com trim Unicode e 1–120 pontos de código, rejeição de U+0000 e valor positivo 0.01–999999999.99, sem arredondar/terceira casa, conforme despesas. Categorias exatas: SALARIO, FREELANCE, RENDIMENTOS, REEMBOLSO, VENDAS, PRESENTE, OUTROS. |
+| RN-008 | Data civil válida 0001–9999, não futura em relação ao hoje do servidor em America/Sao_Paulo. Somente dinheiro já recebido; consultas por período ou mês podem incluir futuro. |
+| RN-009 | Totais e resultado exatos em BRL com duas casas e sem teto individual, no mesmo snapshot. Resultado pode ser positivo, zero ou negativo; não representa saldo disponível/bancário e não acumula meses anteriores. Mês sem movimentos retorna três zeros; falha nunca retorna zero sintético. |
+
+RF-006–008 devem atender RNF-001–006 nas duas plataformas, mantendo demonstração
+controlada e dados fictícios. Contas bancárias, saldo inicial, transferências,
+recorrências, recebimentos futuros, integrações bancárias, autenticação,
+edição/exclusão e gráficos adicionais ficam fora desta evolução.
+
+Os critérios aprovados AC-01–14, estratégia de testes, interface e decisões
+estão na [spec 005](../specs/005-receitas-e-resultado-mensal/spec.md),
+no [plano](../specs/005-receitas-e-resultado-mensal/plan.md), nas
+[tarefas](../specs/005-receitas-e-resultado-mensal/tasks.md) e no
+[contrato](../specs/005-receitas-e-resultado-mensal/contracts/openapi.yaml).
+O [ADR-0010](adr/0010-receitas-e-resultado-mensal.md) compara tabela própria
+com tabela unificada e registra a migração aditiva aprovada. Regras,
+categorias, contrato, interface e persistência foram aprovados nesta sessão;
+PD-002/PD-005 e o aceite Android anterior não são resolvidos por esta proposta.

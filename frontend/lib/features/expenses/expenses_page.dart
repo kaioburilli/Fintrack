@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import 'expense.dart';
-import 'expense_summary.dart';
+import 'financial_summary.dart';
 import 'expenses_api.dart';
+import '../incomes/income_panel.dart';
+import '../incomes/incomes_api.dart';
 
 class ExpensesPage extends StatefulWidget {
   final ExpensesApi? api;
@@ -34,6 +36,7 @@ class _ExpensesPageState extends State<ExpensesPage> {
   bool _loading = true;
   String? _error, _success;
   int _generation = 0;
+  bool _incomeTab = false, _incomeVisited = false;
   final _filterForm = GlobalKey<FormState>();
   final _startDate = TextEditingController(),
       _endDate = TextEditingController();
@@ -43,7 +46,7 @@ class _ExpensesPageState extends State<ExpensesPage> {
   final _summaryYear = TextEditingController();
   late int _summaryMonth;
   late ({int year, int month}) _summaryPeriod;
-  ExpenseSummary? _summary;
+  FinancialSummary? _summary;
   bool _summaryLoading = true;
   String? _summaryError;
   int _summaryGeneration = 0;
@@ -108,7 +111,7 @@ class _ExpensesPageState extends State<ExpensesPage> {
       _summary = null;
     });
     try {
-      final summary = await _api.summary(
+      final summary = await _api.financialSummary(
         year: period.year,
         month: period.month,
       );
@@ -157,7 +160,7 @@ class _ExpensesPageState extends State<ExpensesPage> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Resumo mensal',
+                      'Resumo financeiro mensal',
                       style: theme.textTheme.titleMedium,
                     ),
                   ),
@@ -204,7 +207,13 @@ class _ExpensesPageState extends State<ExpensesPage> {
                     ),
                   ),
                 ),
-              ] else if (_summary != null)
+              ] else if (_summary != null) ...[
+                const Text('Entradas do mês'),
+                Text(
+                  FinancialSummary.display(_summary!.incomeTotal),
+                  key: const ValueKey('incomeTotal'),
+                ),
+                const Text('Saídas do mês'),
                 Text(
                   _summary!.displayAmount,
                   key: const ValueKey('summaryTotal'),
@@ -212,6 +221,13 @@ class _ExpensesPageState extends State<ExpensesPage> {
                       'Total de despesas: ${_summary!.displayAmount}',
                   style: theme.textTheme.headlineSmall,
                 ),
+                const Text('Resultado do mês'),
+                Text(
+                  '${_summary!.resultLabel}: ${FinancialSummary.display(_summary!.balance)}',
+                  key: const ValueKey('financialResult'),
+                  style: theme.textTheme.titleLarge,
+                ),
+              ],
               const SizedBox(height: 12),
               Wrap(
                 spacing: 12,
@@ -339,141 +355,204 @@ class _ExpensesPageState extends State<ExpensesPage> {
     appBar: AppBar(
       title: const Text('FinTrack'),
       actions: [
-        IconButton(
-          onPressed: _loading ? null : _load,
-          tooltip: 'Atualizar despesas',
-          icon: const Icon(Icons.refresh),
-        ),
+        if (!_incomeTab)
+          IconButton(
+            onPressed: _loading ? null : _load,
+            tooltip: 'Atualizar despesas',
+            icon: const Icon(Icons.refresh),
+          ),
       ],
     ),
     body: Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 760),
-        child: ListView(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
-          children: [
-            FilledButton.icon(
-              onPressed: _newExpense,
-              icon: const Icon(Icons.add),
-              label: const Text('Nova despesa'),
-            ),
-            if (_success != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 16),
-                child: Text(_success!, semanticsLabel: _success),
-              ),
-            const SizedBox(height: 16),
-            _buildSummary(context),
-            const SizedBox(height: 16),
-            Form(
-              key: _filterForm,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildSummary(context),
+              const SizedBox(height: 16),
+              Row(
                 children: [
-                  TextFormField(
-                    key: const ValueKey('startDate'),
-                    controller: _startDate,
-                    keyboardType: TextInputType.datetime,
-                    decoration: const InputDecoration(
-                      labelText: 'Data inicial',
-                      hintText: 'DD/MM/AAAA',
-                      errorMaxLines: 3,
-                    ),
-                    validator: (value) => _validateDate(value, 'inicial'),
-                  ),
-                  TextFormField(
-                    key: const ValueKey('endDate'),
-                    controller: _endDate,
-                    keyboardType: TextInputType.datetime,
-                    decoration: const InputDecoration(
-                      labelText: 'Data final',
-                      hintText: 'DD/MM/AAAA',
-                      errorMaxLines: 3,
-                    ),
-                    validator: _validateEnd,
-                  ),
-                  const SizedBox(height: 16),
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 8,
-                    children: [
-                      FilledButton(
-                        onPressed: _applyFilter,
-                        child: const Text('Filtrar'),
+                  Expanded(
+                    child: TextButton(
+                      style: TextButton.styleFrom(
+                        backgroundColor: !_incomeTab
+                            ? Theme.of(context).colorScheme.primaryContainer
+                            : null,
                       ),
-                      TextButton(
-                        onPressed: _clearFilter,
-                        child: const Text('Limpar filtro'),
+                      onPressed: () => setState(() => _incomeTab = false),
+                      child: Text(
+                        'Despesas',
+                        semanticsLabel: _incomeTab
+                            ? 'Despesas'
+                            : 'Despesas selecionada',
                       ),
-                    ],
+                    ),
                   ),
-                  const SizedBox(height: 16),
-                  Text(
-                    _period == null
-                        ? 'Todas as despesas'
-                        : 'Período aplicado: ${_displayDate(_period!.start)} a ${_displayDate(_period!.end)}',
+                  Expanded(
+                    child: TextButton(
+                      style: TextButton.styleFrom(
+                        backgroundColor: _incomeTab
+                            ? Theme.of(context).colorScheme.primaryContainer
+                            : null,
+                      ),
+                      onPressed: () => setState(() {
+                        _incomeTab = true;
+                        _incomeVisited = true;
+                      }),
+                      child: Text(
+                        'Receitas',
+                        semanticsLabel: _incomeTab
+                            ? 'Receitas selecionada'
+                            : 'Receitas',
+                      ),
+                    ),
                   ),
                 ],
               ),
-            ),
-            if (_loading)
-              const Padding(
-                padding: EdgeInsets.all(24),
-                child: Center(
-                  child: Column(
-                    children: [
-                      CircularProgressIndicator(),
-                      SizedBox(height: 12),
-                      Text('Carregando despesas…'),
+              Offstage(
+                offstage: _incomeTab,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    FilledButton.icon(
+                      onPressed: _newExpense,
+                      icon: const Icon(Icons.add),
+                      label: const Text('Nova despesa'),
+                    ),
+                    if (_success != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 16),
+                        child: Text(_success!, semanticsLabel: _success),
+                      ),
+                    const SizedBox(height: 16),
+                    Form(
+                      key: _filterForm,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          TextFormField(
+                            key: const ValueKey('startDate'),
+                            controller: _startDate,
+                            keyboardType: TextInputType.datetime,
+                            decoration: const InputDecoration(
+                              labelText: 'Data inicial',
+                              hintText: 'DD/MM/AAAA',
+                              errorMaxLines: 3,
+                            ),
+                            validator: (value) =>
+                                _validateDate(value, 'inicial'),
+                          ),
+                          TextFormField(
+                            key: const ValueKey('endDate'),
+                            controller: _endDate,
+                            keyboardType: TextInputType.datetime,
+                            decoration: const InputDecoration(
+                              labelText: 'Data final',
+                              hintText: 'DD/MM/AAAA',
+                              errorMaxLines: 3,
+                            ),
+                            validator: _validateEnd,
+                          ),
+                          const SizedBox(height: 16),
+                          Wrap(
+                            spacing: 12,
+                            runSpacing: 8,
+                            children: [
+                              FilledButton(
+                                onPressed: _applyFilter,
+                                child: const Text('Filtrar'),
+                              ),
+                              TextButton(
+                                onPressed: _clearFilter,
+                                child: const Text('Limpar filtro'),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            _period == null
+                                ? 'Todas as despesas'
+                                : 'Período aplicado: ${_displayDate(_period!.start)} a ${_displayDate(_period!.end)}',
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (_loading)
+                      const Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Center(
+                          child: Column(
+                            children: [
+                              CircularProgressIndicator(),
+                              SizedBox(height: 12),
+                              Text('Carregando despesas…'),
+                            ],
+                          ),
+                        ),
+                      ),
+                    if (_error != null) ...[
+                      Text(
+                        '${_success != null ? 'Cadastro confirmado, mas a atualização da lista falhou. ' : ''}${_error!}${_items != null ? ' Histórico não atualizado.' : ''}',
+                      ),
+                      TextButton(
+                        key: const ValueKey('retryExpenses'),
+                        onPressed: _load,
+                        child: const Text(
+                          'Tentar novamente',
+                          semanticsLabel: 'Tentar novamente a listagem',
+                        ),
+                      ),
                     ],
+                    if (!_loading && _error == null && _items?.isEmpty == true)
+                      Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(
+                          _period == null
+                              ? 'Nenhuma despesa cadastrada'
+                              : 'Nenhuma despesa no período selecionado',
+                        ),
+                      ),
+                    for (final item in _items ?? <Expense>[])
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                item.description,
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              Text(
+                                '${categories[item.category]} • ${item.displayDate}',
+                              ),
+                              Text(
+                                item.displayAmount,
+                                style: Theme.of(context).textTheme.titleLarge,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (_incomeVisited)
+                Offstage(
+                  offstage: !_incomeTab,
+                  child: IncomePanel(
+                    api: IncomesApi(
+                      client: _api.client,
+                      baseUrl: _api.endpoint.origin,
+                    ),
+                    onCreated: _loadSummary,
                   ),
                 ),
-              ),
-            if (_error != null) ...[
-              Text(
-                '${_success != null ? 'Cadastro confirmado, mas a atualização da lista falhou. ' : ''}${_error!}${_items != null ? ' Histórico não atualizado.' : ''}',
-              ),
-              TextButton(
-                key: const ValueKey('retryExpenses'),
-                onPressed: _load,
-                child: const Text(
-                  'Tentar novamente',
-                  semanticsLabel: 'Tentar novamente a listagem',
-                ),
-              ),
             ],
-            if (!_loading && _error == null && _items?.isEmpty == true)
-              Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(
-                  _period == null
-                      ? 'Nenhuma despesa cadastrada'
-                      : 'Nenhuma despesa no período selecionado',
-                ),
-              ),
-            for (final item in _items ?? <Expense>[])
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        item.description,
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      Text(
-                        '${categories[item.category]} • ${item.displayDate}',
-                      ),
-                      Text(
-                        item.displayAmount,
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-          ],
+          ),
         ),
       ),
     ),
@@ -510,7 +589,7 @@ class _ExpenseFormState extends State<ExpenseForm> {
   }
 
   Future<void> _save() async {
-    if (_saving) return;
+    if (_saving || _uncertain) return;
     setState(() {
       _errors = {};
       _message = null;
@@ -639,7 +718,7 @@ class _ExpenseFormState extends State<ExpenseForm> {
                       ),
                     ),
                   FilledButton(
-                    onPressed: _saving ? null : _save,
+                    onPressed: _saving || _uncertain ? null : _save,
                     child: Text(_saving ? 'Salvando…' : 'Salvar despesa'),
                   ),
                 ],

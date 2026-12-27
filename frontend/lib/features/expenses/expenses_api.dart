@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import 'expense.dart';
 import 'expense_summary.dart';
+import 'financial_summary.dart';
 
 enum _ExpenseOperation { list, summary, create }
 
@@ -103,6 +104,34 @@ class ExpensesApi {
         'Resposta inesperada. Atualize o histórico antes de enviar novamente.',
         uncertain: true,
       );
+    }
+  }
+
+  Future<FinancialSummary> financialSummary({
+    required int year,
+    required int month,
+  }) async {
+    if (year < 1 || year > 9999 || month < 1 || month > 12) {
+      throw const ApiFailure(
+        'Período do resumo inválido. Confira o mês e o ano.',
+      );
+    }
+    final uri = endpoint.replace(
+      path: '/api/v1/financial-summary',
+      queryParameters: {
+        'year': year.toString().padLeft(4, '0'),
+        'month': '$month',
+      },
+    );
+    final data = await _request(_ExpenseOperation.summary, uri);
+    try {
+      final summary = FinancialSummary.fromJson(data);
+      if (summary.year != year || summary.month != month) {
+        throw const FormatException();
+      }
+      return summary;
+    } catch (_) {
+      throw const ApiFailure('Não foi possível interpretar o resumo mensal.');
     }
   }
 

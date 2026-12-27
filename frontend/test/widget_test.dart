@@ -21,7 +21,7 @@ ExpensesApi api(
   Future<http.Response> Function(http.Request)? summary,
 }) => ExpensesApi(
   client: MockClient((request) async {
-    if (request.url.path == '/api/v1/expenses/summary') {
+    if (request.url.path == '/api/v1/financial-summary') {
       return summary == null
           ? summaryResponse(request, '0.00')
           : await summary(request);
@@ -36,7 +36,9 @@ http.Response summaryResponse(http.Request request, String total) =>
       jsonEncode({
         'year': int.parse(request.url.queryParameters['year']!),
         'month': int.parse(request.url.queryParameters['month']!),
-        'totalAmount': total,
+        'incomeTotal': '0.00',
+        'expenseTotal': total,
+        'balance': total == '0.00' ? '0.00' : '-$total',
         'currency': 'BRL',
       }),
       200,

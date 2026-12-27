@@ -1,6 +1,6 @@
 # Flutter — FinTrack
 
-Interface de cadastro, listagem, filtro por período e resumo mensal, ligada à API definida em
+Interface de cadastro, listagem, filtro por período e resumo financeiro mensal, ligada à API definida em
 [OpenAPI](../specs/001-despesas/contracts/openapi.yaml). Tema Material 3
 preservado; estado local com StatefulWidget e cliente HTTP injetável.
 O [OpenAPI 002](../specs/002-filtro-periodo/contracts/openapi.yaml) amplia o GET
@@ -11,21 +11,29 @@ Editar datas sem Filtrar não muda a consulta. Carregamento/erro ocultam os
 resultados anteriores; há mensagens distintas para coleção e período vazios.
 Recuperar POST incerto consulta todo o histórico e limpa o filtro só no sucesso.
 
-O [OpenAPI 003](../specs/003-resumo-mensal/contracts/openapi.yaml) define
-`GET /api/v1/expenses/summary` com ano de quatro dígitos e mês de 1 a 12.
+O [OpenAPI 003](../specs/003-resumo-mensal/contracts/openapi.yaml) preserva
+`GET /api/v1/expenses/summary`. A interface evoluiu para o
+[OpenAPI 005](../specs/005-receitas-e-resultado-mensal/contracts/openapi.yaml),
+com `GET /api/v1/financial-summary`, ano de quatro dígitos e mês de 1 a 12.
 Na abertura, a tela consulta o mês atual do relógio local. Escolha Mês e Ano
 (`AAAA`, de 0001 a 9999) e clique em Consultar resumo para aplicar outro
 período, inclusive futuro. O mês e ano exibidos identificam o período
 aplicado. Atualizar resumo ou Tentar novamente repetem essa mesma consulta,
 mesmo que os controles estejam em edição.
 
-O resumo tem estado independente do filtro da listagem. Após cadastro
-confirmado, os dois GETs atualizam suas seleções aplicadas; a falha de um
+Despesas e Receitas têm formulários, filtros e estados próprios preservados
+ao trocar de aba. Receita é dinheiro já recebido; sua data usa o mesmo hoje
+do servidor e o formulário aceita valor com vírgula ou ponto sem milhares.
+Há apenas um seletor mensal para as duas abas. O resumo tem estado independente
+dos filtros das listagens. Após cadastro confirmado, a listagem afetada e o
+resumo atualizam suas seleções aplicadas; a falha de um
 mantém a confirmação e apresenta sua própria ação de recuperação. As respostas
-atrasadas são descartadas por geração de consulta. `totalAmount` é uma string
-decimal validada, exibida com vírgula e prefixo `R$`, inclusive totais acima
-do limite individual. R$ 0,00 indica consulta bem-sucedida de mês vazio;
-carregamento ou falha ocultam o total anterior.
+atrasadas são descartadas por geração de consulta. `incomeTotal`, `expenseTotal`
+e `balance` são strings decimais validadas, exibidas com vírgula e prefixo `R$`,
+inclusive totais longos acima do limite individual. A identidade aritmética é
+conferida em centavos BigInt; não há cálculo em double. O resultado também é
+identificado por texto positivo, negativo ou zero. Mês vazio tem três zeros;
+carregamento ou falha ocultam os três valores anteriores.
 
 Inicie PostgreSQL e back-end conforme o [README da raiz](../README.md).
 Use dados fictícios. O cliente não repete POST automaticamente após falha:
@@ -86,6 +94,13 @@ arquivos. O valor padrão é http://localhost:8080; nos comandos de execução,
 forneça explicitamente API_BASE_URL. Testes usam MockClient, sem rede ou banco.
 
 ## Estado da validação
+
+Recorte 005 aprovado em 2026-12-26: 123 testes Flutter, análise/formatação e
+build web passaram. Cadastro/filtro/resumo e erro/recuperação foram observados
+na web com API/PostgreSQL reais. O APK novo foi compilado, instalado e iniciado
+no emulador API 37 com GETs 200 na API; aceite visual Android e intercâmbio
+entre plataformas permanecem parciais por falha de captura da janela.
+Ver [evidências 005](../specs/005-receitas-e-resultado-mensal/validation.md).
 
 Em 2026-12-21, formatação e análise passaram sem problemas, os 45 testes
 de cliente/widgets passaram e o build web foi gerado. A cobertura inclui

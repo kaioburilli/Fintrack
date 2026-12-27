@@ -45,7 +45,7 @@ public class ExpenseErrorHandler extends ResponseEntityExceptionHandler {
             return problem(503, "service-unavailable", "SERVICE_UNAVAILABLE", "Serviço indisponível",
                     "O serviço está temporariamente indisponível.", List.of(), request);
         }
-        logger.error("Falha ao processar despesas: " + exception.getClass().getSimpleName());
+        logger.error("Falha ao processar operação financeira: " + exception.getClass().getSimpleName());
         return problem(500, "internal-error", "INTERNAL_ERROR", "Falha interna",
                 "Não foi possível concluir a operação.", List.of(), request);
     }
@@ -82,8 +82,7 @@ public class ExpenseErrorHandler extends ResponseEntityExceptionHandler {
     private ResponseEntity<Object> problem(int status, String type, String code, String title,
             String detail, List<ExpenseFieldError> errors, WebRequest request) {
         String instance = request instanceof ServletWebRequest servletRequest
-                && "/api/v1/expenses/summary".equals(servletRequest.getRequest().getServletPath())
-                ? "/api/v1/expenses/summary" : "/api/v1/expenses";
+                ? servletRequest.getRequest().getServletPath() : "/api/v1/expenses";
         ExpenseProblem body = new ExpenseProblem("urn:fintrack:problem:" + type, title, status,
                 detail, instance, code, errors);
         return ResponseEntity.status(status).contentType(MediaType.APPLICATION_PROBLEM_JSON)

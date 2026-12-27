@@ -14,6 +14,7 @@ das decisões relevantes para a arquitetura do FinTrack.
 | [0005](0005-representacao-monetaria.md) | Representação monetária de despesas | Aceita |
 | [0006](0006-migracoes-com-flyway.md) | Migrações Flyway e validação do schema | Aceita |
 | [0007](0007-contrato-http-de-despesas.md) | Contrato HTTP de despesas | Aceita |
+| [0010](0010-receitas-e-resultado-mensal.md) | Tabela própria de receitas, migração aditiva e resultado mensal consistente | Aceita |
 
 ## Quando criar um ADR
 

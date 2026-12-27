@@ -2,8 +2,8 @@
 
 ## Demonstração rápida no Windows
 
-Cadastro e histórico de despesas em BRL, filtro inclusivo por data e
-resumo mensal independente usam a mesma API. Ambiente local controlado
+Cadastro e histórico de receitas recebidas e despesas em BRL, filtros
+inclusivos próprios e resumo financeiro mensal usam a mesma API. Ambiente local controlado
 de perfil único com dados fictícios. Identidade e isolamento de usuários
 continuam pendentes. O aceite Android é registrado separadamente.
 
@@ -49,18 +49,26 @@ O primeiro disparo no GitHub permanece pendente. Consulte o
 [relatório de consolidação](specs/004-consolidacao-mvp/validation.md)
 para os resultados locais e o roteiro Android.
 
-Aplicação de controle de despesas pessoais para mobile e web,
+Aplicação de controle de receitas e despesas pessoais para mobile e web,
 com Flutter, Java/Spring Boot e PostgreSQL.
 
 ## Estado atual
 
-O repositório contém cadastro, listagem, filtro por período e resumo mensal de despesas:
+O repositório contém cadastro, listagem e filtro por período de despesas e
+receitas, além do resumo financeiro mensal:
 
 - Back-end Spring Boot com POST e GET em `/api/v1/expenses`, DTOs e validações
   do contrato aprovado, persistência JPA/PostgreSQL e valores monetários exatos.
 - Back-end com `GET /api/v1/expenses/summary`, agregação mensal no PostgreSQL
   por data civil e valores decimais exatos, verificada com PostgreSQL e web real.
 - Migração Flyway para a tabela `expenses` e Hibernate com `ddl-auto=validate`.
+- Migração aditiva `V2__create_incomes.sql`, sem alteração da V1 ou dos registros
+  de despesas. `POST /api/v1/incomes` cadastra receitas recebidas e
+  `GET /api/v1/incomes` lista todas ou usa o par inclusivo `startDate`/`endDate`.
+- `GET /api/v1/financial-summary?year=2026&month=12` retorna `incomeTotal`,
+  `expenseTotal` e `balance` como strings decimais exatas. Duas somas escalares
+  na mesma instrução PostgreSQL compartilham um snapshot; resultado pode ser
+  negativo e não representa saldo disponível ou bancário.
 - Saúde em `/actuator/health`, sem detalhes internos públicos.
 - Front-end Flutter com formulário, listagem, filtro e resumo mensal com
   seleção explícita e estados de consulta independentes, incluindo proteção
@@ -68,6 +76,13 @@ O repositório contém cadastro, listagem, filtro por período e resumo mensal d
 - PostgreSQL local executado pelo Docker Compose.
 
 O Flutter cadastra e lista despesas pela API; sua execução local está documentada em [frontend/README.md](frontend/README.md).
+As abas Despesas e Receitas mantêm filtros e estados próprios. Uma única
+seção mensal apresenta entradas, saídas e resultado com indicação textual
+de positivo, negativo ou zero. Os filtros não alteram o mês do resumo.
+O [recorte 005](specs/005-receitas-e-resultado-mensal/spec.md) e o
+[ADR-0010](docs/adr/0010-receitas-e-resultado-mensal.md) foram aprovados em
+2026-12-26; evidências e limitações estão em
+[validation.md](specs/005-receitas-e-resultado-mensal/validation.md).
 Autenticação, edição e exclusão permanecem fora desta entrega.
 A execução é local, de perfil único e somente com dados fictícios.
 
@@ -76,6 +91,7 @@ A execução é local, de perfil único e somente com dados fictícios.
 - Cadastro manual de despesas.
 - Listagem e filtro por período.
 - Resumo mensal de gastos.
+- Evolução 005 aprovada: receitas efetivamente recebidas e resultado financeiro mensal.
 - Acesso pelas plataformas mobile e web.
 
 O FinTrack registra informações de despesas. Não realiza pagamentos,

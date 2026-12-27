@@ -29,8 +29,10 @@ Future<void> tapAction(
   Finder finder, {
   bool settle = true,
 }) async {
-  await tester.ensureVisible(finder);
+  FocusManager.instance.primaryFocus?.unfocus();
   await tester.pump();
+  await Scrollable.ensureVisible(tester.element(finder), alignment: 0.5);
+  await tester.pump(const Duration(milliseconds: 300));
   await tester.tap(finder);
   if (settle) {
     await tester.pumpAndSettle();
