@@ -106,6 +106,6 @@ validação local/422 real, recarga e reinício, conexão recusada, retry,
 falhas isoladas após 201, recuperação de histórico após perda da resposta
 de cadastro, teclado e viewport 360 × 800. Testes de cliente/widgets com MockClient
 continuam registrados separadamente das evidências de integração real.
-Android permanece pendente por ausência de aparelho ou AVD. Consulte o
-[relatório 003](../specs/003-resumo-mensal/validation.md) para a cobertura,
-evidências e pendências do aceite multiplataforma.
+Em 25/12/2026, Android 17 no AVD Medium_Phone_API_37.0 e Chrome validaram
+cadastros cruzados, filtro, resumo e persistência contra o mesmo PostgreSQL.
+Veja [evidências e limites do aceite](../specs/004-consolidacao-mvp/validation.md).

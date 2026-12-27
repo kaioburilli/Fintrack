@@ -1,5 +1,54 @@
 # FinTrack
 
+## Demonstração rápida no Windows
+
+Cadastro e histórico de despesas em BRL, filtro inclusivo por data e
+resumo mensal independente usam a mesma API. Ambiente local controlado
+de perfil único com dados fictícios. Identidade e isolamento de usuários
+continuam pendentes. O aceite Android é registrado separadamente.
+
+Com Git, JDK 21, Docker Desktop Linux com Compose, PowerShell 5.1 e Flutter
+stable 3.47.9 no PATH, prepare o arquivo local e execute na raiz:
+
+```powershell
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+# Configure a senha local antes de iniciar o banco pela primeira vez.
+powershell -NoProfile -ExecutionPolicy RemoteSigned -File scripts/check-environment.ps1
+docker compose config --quiet
+docker compose up -d --wait
+powershell -NoProfile -ExecutionPolicy RemoteSigned -File scripts/run-backend.ps1
+```
+
+Em outro terminal na raiz, confira a saúde da API e inicie o cliente.
+
+```powershell
+Invoke-RestMethod http://localhost:8080/actuator/health
+powershell -NoProfile -ExecutionPolicy RemoteSigned -File scripts/run-web.ps1
+```
+
+Abra [FinTrack local](http://localhost:3000). O parâmetro RemoteSigned vale
+para o processo iniciado. O script do servidor aceita as quatro chaves de
+`.env.example` em linhas únicas UTF-8 no formato NOME=valor literal, sem
+aspas, comentários na linha ou interpolação. Mantenha os mesmos valores do
+volume já inicializado. A [execução manual](#execução-local) inclui os
+comandos de teste. Se o Flutter falhar ao substituir `build/flutter_assets`
+no Windows, pare a execução Flutter do projeto e renomeie somente essa pasta
+gerada antes de repetir. Evite builds simultâneos na mesma pasta.
+
+Para encerrar use q no Flutter, Ctrl+C na API e `docker compose stop` na
+raiz. O volume conserva os registros.
+
+## Integração contínua
+
+O [workflow](.github/workflows/ci.yml) define push em main, PR para main e
+disparo manual. Dois jobs Linux independentes executam Maven Wrapper verify
+com JDK 21 e PostgreSQL Testcontainers, e Flutter 3.47.9 com lock obrigatório,
+formatação, análise, testes e build web. Relatórios Surefire XML e Flutter
+JSON ficam disponíveis por sete dias quando gerados. Cada job tem 20 minutos.
+O primeiro disparo no GitHub permanece pendente. Consulte o
+[relatório de consolidação](specs/004-consolidacao-mvp/validation.md)
+para os resultados locais e o roteiro Android.
+
 Aplicação de controle de despesas pessoais para mobile e web,
 com Flutter, Java/Spring Boot e PostgreSQL.
 
@@ -101,7 +150,7 @@ Na raiz do repositório, crie `.env` a partir do exemplo somente se ainda
 não houver um arquivo local:
 
 ```powershell
-Copy-Item -LiteralPath .env.example -Destination .env
+if (!(Test-Path .env)) { Copy-Item -LiteralPath .env.example -Destination .env }
 ```
 
 Configure uma senha local em `.env`. O arquivo é ignorado pelo Git e não deve
@@ -263,8 +312,8 @@ R$ 0,00 para mês vazio; falhas apresentam mensagem e nova tentativa.
 
 ## Próximas etapas
 
-- Disponibilizar dispositivo/emulador Android, validar os fluxos reais e
-  o intercâmbio Android/web e registrar a matriz de demonstração.
+- Completar a matriz de acessibilidade, teclado e dispositivos após a
+  validação cruzada entre o emulador Android 17 e o Chrome.
 - Concluir o aceite multiplataforma e os cenários manuais pendentes dos
   recortes 001–003, conforme o [relatório 003](specs/003-resumo-mensal/validation.md).
 
@@ -296,7 +345,7 @@ registro anterior e a migração V1. A conferência final do PostgreSQL
 confirmou oito registros. Os servidores temporários de API e web foram
 encerrados e o banco do Compose permaneceu saudável.
 
-**Android:** nenhum dispositivo ou AVD disponível. Execução Android,
-intercâmbio e aceite multiplataforma permanecem pendentes. Consulte o
-[relatório 003](specs/003-resumo-mensal/validation.md) e as
-[tarefas 003](specs/003-resumo-mensal/tasks.md) para detalhes e alcance.
+**Android em 25/12/2026.** O emulador Android 17 e o Chrome trocaram
+cadastros nos dois sentidos e recuperaram o histórico e o resumo após
+reinício da API. O aceite completo segue parcial. Veja o
+[relatório 004](specs/004-consolidacao-mvp/validation.md).

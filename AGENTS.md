@@ -1,5 +1,9 @@
 # Instruções de desenvolvimento — FinTrack
 
+Para executar a demonstração siga o [guia rápido](README.md).
+Finalize o servidor Flutter antes de gerar o build na mesma pasta.
+Registre separadamente evidências de widgets, integração web e Android.
+
 ## Contexto
 
 O FinTrack é uma aplicação de controle de despesas pessoais
