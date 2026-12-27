@@ -419,7 +419,15 @@ class _ExpensesPageState extends State<ExpensesPage> {
             if (_loading)
               const Padding(
                 padding: EdgeInsets.all(24),
-                child: Center(child: CircularProgressIndicator()),
+                child: Center(
+                  child: Column(
+                    children: [
+                      CircularProgressIndicator(),
+                      SizedBox(height: 12),
+                      Text('Carregando despesas…'),
+                    ],
+                  ),
+                ),
               ),
             if (_error != null) ...[
               Text(

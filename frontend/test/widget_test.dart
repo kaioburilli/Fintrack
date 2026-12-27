@@ -59,6 +59,21 @@ Future<void> fill(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('list loading stays distinct from empty and summary success', (
+    tester,
+  ) async {
+    final pending = Completer<http.Response>();
+    await tester.pumpWidget(FinTrackApp(api: api((_) => pending.future)));
+    await tester.pump();
+    expect(find.text('Carregando despesas…'), findsOneWidget);
+    expect(find.text('Nenhuma despesa cadastrada'), findsNothing);
+    expect(find.byKey(const ValueKey('summaryTotal')), findsOneWidget);
+    pending.complete(jsonResponse('{"items":[]}', 200));
+    await tester.pumpAndSettle();
+    expect(find.text('Carregando despesas…'), findsNothing);
+    expect(find.text('Nenhuma despesa cadastrada'), findsOneWidget);
+  });
+
   testWidgets('failed recovery keeps the form and never sends another POST', (
     tester,
   ) async {
