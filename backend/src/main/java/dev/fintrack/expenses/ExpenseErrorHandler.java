@@ -2,6 +2,9 @@ package dev.fintrack.expenses;
 
 import java.sql.SQLException;
 import java.util.List;
+import dev.fintrack.entries.EntryEditException;
+import jakarta.persistence.OptimisticLockException;
+import org.springframework.dao.OptimisticLockingFailureException;
 
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.TransientDataAccessResourceException;
@@ -19,6 +22,23 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 
 @RestControllerAdvice
 public class ExpenseErrorHandler extends ResponseEntityExceptionHandler {
+    @ExceptionHandler(EntryEditException.class)
+    ResponseEntity<Object> editFailure(EntryEditException exception, WebRequest request) {
+        return editProblem(exception.status(), request);
+    }
+
+    private ResponseEntity<Object> editProblem(int status, WebRequest request) {
+        return switch (status) {
+            case 404 -> problem(404, "record-not-found", "RECORD_NOT_FOUND", "Lançamento não encontrado",
+                    "O lançamento solicitado não foi encontrado.", List.of(), request);
+            case 428 -> problem(428, "version-required", "VERSION_REQUIRED", "Versão obrigatória",
+                    "Consulte o lançamento e envie o ETag recebido no cabeçalho If-Match.", List.of(), request);
+            default -> problem(412, "version-conflict", "VERSION_CONFLICT", "Lançamento alterado",
+                    "O lançamento foi alterado por outro cliente. Carregue a versão atual antes de salvar novamente.",
+                    List.of(), request);
+        };
+    }
+
     @ExceptionHandler(InvalidExpenseRequestException.class)
     ResponseEntity<Object> invalidRequest(WebRequest request) {
         return requestProblem(400, request);
@@ -41,6 +61,11 @@ public class ExpenseErrorHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     ResponseEntity<Object> serviceFailure(Exception exception, WebRequest request) {
+        for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
+            if (cause instanceof OptimisticLockException || cause instanceof OptimisticLockingFailureException) {
+                return editProblem(412, request);
+            }
+        }
         if (isStorageUnavailable(exception)) {
             return problem(503, "service-unavailable", "SERVICE_UNAVAILABLE", "Serviço indisponível",
                     "O serviço está temporariamente indisponível.", List.of(), request);

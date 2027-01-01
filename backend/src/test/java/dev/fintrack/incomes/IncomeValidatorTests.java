@@ -133,7 +133,7 @@ class IncomeValidatorTests {
     @Test
     void aggregatesDomainErrorsWithoutCallingTheRepository() {
         IncomeRepository repository = mock(IncomeRepository.class);
-        IncomeService service = new IncomeService(repository, validator);
+        IncomeService service = new IncomeService(repository, validator, org.mockito.Mockito.mock(jakarta.persistence.EntityManager.class));
         var failure = assertThrows(ExpenseValidationException.class,
                 () -> service.create(new CreateIncomeRequest(" ", "INVALID", "1.230", "2026-12-20")));
         assertThat(failure.getErrors()).extracting(ExpenseFieldError::field)

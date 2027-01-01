@@ -38,7 +38,7 @@ class ExpensePersistenceTests {
             var flyway = context.getBean(Flyway.class);
             assertThat(context.getEnvironment().getProperty("spring.jpa.hibernate.ddl-auto")).isEqualTo("validate");
             assertThat(context.getEnvironment().getProperty("server.address")).isEqualTo("127.0.0.1");
-            assertThat(flyway.info().applied()).hasSize(2);
+            assertThat(flyway.info().applied()).hasSize(3);
             assertThat(flyway.info().applied()[0].getScript()).isEqualTo("V1__create_expenses.sql");
             assertThat(flyway.getConfiguration().isCleanDisabled()).isTrue();
             assertThat(flyway.getConfiguration().isBaselineOnMigrate()).isFalse();
@@ -60,7 +60,7 @@ class ExpensePersistenceTests {
             assertThat(restarted.getBean(ExpenseService.class).list().items()).isEqualTo(beforeRestart);
             assertThat(restarted.getBean(ExpenseService.class).summary(YearMonth.of(2026, 12)).totalAmount())
                     .isEqualTo("1000000000.29");
-            assertThat(restarted.getBean(Flyway.class).info().applied()).hasSize(2);
+            assertThat(restarted.getBean(Flyway.class).info().applied()).hasSize(3);
             assertThat(restarted.getBean(JdbcTemplate.class).queryForObject(
                     "SELECT count(*) FROM flyway_schema_history WHERE version = '1' AND success", Long.class)).isEqualTo(1);
         }

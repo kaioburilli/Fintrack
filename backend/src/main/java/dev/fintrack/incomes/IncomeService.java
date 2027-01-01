@@ -2,16 +2,24 @@ package dev.fintrack.incomes;
 
 
 import org.springframework.stereotype.Service;
+import java.util.UUID;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
+import dev.fintrack.entries.EntryVersion;
+import dev.fintrack.entries.EntryEditException;
+import dev.fintrack.entries.VersionedRecord;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class IncomeService {
     private final IncomeRepository repository;
     private final IncomeValidator validator;
+    private final EntityManager entityManager;
 
-    IncomeService(IncomeRepository repository, IncomeValidator validator) {
+    IncomeService(IncomeRepository repository, IncomeValidator validator, EntityManager entityManager) {
         this.repository = repository;
         this.validator = validator;
+        this.entityManager = entityManager;
     }
 
     @Transactional
@@ -19,6 +27,26 @@ public class IncomeService {
         var data = validator.validate(request);
         Income income = repository.save(new Income(data.description(), data.category(), data.amount(), data.receivedDate()));
         return IncomeResponse.from(income);
+    }
+
+    @Transactional(readOnly = true)
+    public VersionedRecord<IncomeResponse> get(UUID id) {
+        var record = repository.findById(id).orElseThrow(() -> new EntryEditException(404));
+        return new VersionedRecord<>(IncomeResponse.from(record),
+                EntryVersion.tag("income", id, record.getVersion()));
+    }
+
+    @Transactional
+    public IncomeResponse update(UUID id, CreateIncomeRequest request, String tag) {
+        var data = validator.validate(request);
+        EntryVersion.require(tag);
+        var record = repository.findById(id).orElseThrow(() -> new EntryEditException(404));
+        EntryVersion.check(tag, "income", id, record.getVersion());
+        boolean changed = record.replace(data.description(), data.category(), data.amount(), data.receivedDate());
+        if (!changed) entityManager.lock(record, LockModeType.OPTIMISTIC_FORCE_INCREMENT);
+        entityManager.flush();
+        // Transaction interceptor completes the commit before the controller confirms success.
+        return IncomeResponse.from(record);
     }
 
     @Transactional(readOnly = true)

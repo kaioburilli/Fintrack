@@ -1,0 +1,47 @@
+[1mdiff --git a/frontend/lib/features/expenses/expenses_page.dart b/frontend/lib/features/expenses/expenses_page.dart[m
+[1mindex 0fd617c..afdb550 100644[m
+[1m--- a/frontend/lib/features/expenses/expenses_page.dart[m
+[1m+++ b/frontend/lib/features/expenses/expenses_page.dart[m
+[36m@@ -419,7 +419,15 @@[m [mclass _ExpensesPageState extends State<ExpensesPage> {[m
+             if (_loading)[m
+               const Padding([m
+                 padding: EdgeInsets.all(24),[m
+[31m-                child: Center(child: CircularProgressIndicator()),[m
+[32m+[m[32m                child: Center([m
+[32m+[m[32m                  child: Column([m
+[32m+[m[32m                    children: [[m
+[32m+[m[32m                      CircularProgressIndicator(),[m
+[32m+[m[32m                      SizedBox(height: 12),[m
+[32m+[m[32m                      Text('Carregando despesas…'),[m
+[32m+[m[32m                    ],[m
+[32m+[m[32m                  ),[m
+[32m+[m[32m                ),[m
+               ),[m
+             if (_error != null) ...[[m
+               Text([m
+[1mdiff --git a/frontend/test/widget_test.dart b/frontend/test/widget_test.dart[m
+[1mindex 7e35473..17e2fee 100644[m
+[1m--- a/frontend/test/widget_test.dart[m
+[1m+++ b/frontend/test/widget_test.dart[m
+[36m@@ -59,6 +59,21 @@[m [mFuture<void> fill(WidgetTester tester) async {[m
+ }[m
+ [m
+ void main() {[m
+[32m+[m[32m  testWidgets('list loading stays distinct from empty and summary success', ([m
+[32m+[m[32m    tester,[m
+[32m+[m[32m  ) async {[m
+[32m+[m[32m    final pending = Completer<http.Response>();[m
+[32m+[m[32m    await tester.pumpWidget(FinTrackApp(api: api((_) => pending.future)));[m
+[32m+[m[32m    await tester.pump();[m
+[32m+[m[32m    expect(find.text('Carregando despesas…'), findsOneWidget);[m
+[32m+[m[32m    expect(find.text('Nenhuma despesa cadastrada'), findsNothing);[m
+[32m+[m[32m    expect(find.byKey(const ValueKey('summaryTotal')), findsOneWidget);[m
+[32m+[m[32m    pending.complete(jsonResponse('{"items":[]}', 200));[m
+[32m+[m[32m    await tester.pumpAndSettle();[m
+[32m+[m[32m    expect(find.text('Carregando despesas…'), findsNothing);[m
+[32m+[m[32m    expect(find.text('Nenhuma despesa cadastrada'), findsOneWidget);[m
+[32m+[m[32m  });[m
+[32m+[m
+   testWidgets('failed recovery keeps the form and never sends another POST', ([m
+     tester,[m
+   ) async {[m

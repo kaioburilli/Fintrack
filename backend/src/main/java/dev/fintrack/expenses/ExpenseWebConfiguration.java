@@ -1,6 +1,8 @@
 package dev.fintrack.expenses;
 
 import java.time.Clock;
+import java.util.Collections;
+import dev.fintrack.entries.EntryVersion;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -31,6 +33,14 @@ class ExpenseWebConfiguration implements WebMvcConfigurer {
                 .allowedMethods("GET")
                 .allowedHeaders("Content-Type", "Accept")
                 .allowCredentials(false);
+        for (String route : new String[] {"/api/v1/expenses/{id}", "/api/v1/incomes/{id}"}) {
+            registry.addMapping(route)
+                    .allowedOrigins("http://localhost:3000")
+                    .allowedMethods("GET", "PUT")
+                    .allowedHeaders("Content-Type", "Accept", "If-Match")
+                    .exposedHeaders("ETag")
+                    .allowCredentials(false);
+        }
         registry.addMapping("/api/v1/incomes")
                 .allowedOrigins("http://localhost:3000")
                 .allowedMethods("GET", "POST")
@@ -52,7 +62,17 @@ class ExpenseWebConfiguration implements WebMvcConfigurer {
                 if (CorsUtils.isPreFlightRequest(request)) return true;
                 boolean summary = "/api/v1/expenses/summary".equals(request.getServletPath())
                         || "/api/v1/financial-summary".equals(request.getServletPath());
-                if (summary || (request.getQueryString() != null && !request.getQueryString().isEmpty())) {
+                boolean individual = !summary && request.getServletPath().matches("/api/v1/(expenses|incomes)/[^/]+");
+                if (individual) {
+                    EntryVersion.id(request.getServletPath().substring(request.getServletPath().lastIndexOf('/') + 1));
+                    if (request.getQueryString() != null && !request.getQueryString().isEmpty()) {
+                        throw new InvalidExpenseRequestException();
+                    }
+                    if ("PUT".equals(request.getMethod())) {
+                        EntryVersion.header(Collections.list(request.getHeaders("If-Match")));
+                    }
+                }
+                if (!individual && (summary || (request.getQueryString() != null && !request.getQueryString().isEmpty()))) {
                     var parameters = request.getParameterMap();
                     if (!"GET".equals(request.getMethod()) || parameters.size() != 2
                             || !parameters.containsKey(summary ? "year" : "startDate")
@@ -67,6 +87,6 @@ class ExpenseWebConfiguration implements WebMvcConfigurer {
                 return true;
             }
         }).addPathPatterns("/api/v1/expenses", "/api/v1/expenses/summary",
-                "/api/v1/incomes", "/api/v1/financial-summary");
+                "/api/v1/incomes", "/api/v1/financial-summary", "/api/v1/expenses/{id}", "/api/v1/incomes/{id}");
     }
 }

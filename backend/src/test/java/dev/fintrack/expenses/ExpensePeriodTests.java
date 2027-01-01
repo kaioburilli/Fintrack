@@ -20,7 +20,7 @@ class ExpensePeriodTests {
     @MethodSource("invalidPeriods")
     void rejectsInvalidPeriodsBeforeAccessingPersistence(String start, String end) {
         var repository = mock(ExpenseRepository.class);
-        var service = new ExpenseService(repository, mock(ExpenseValidator.class));
+        var service = new ExpenseService(repository, mock(ExpenseValidator.class), mock(jakarta.persistence.EntityManager.class));
         assertThatThrownBy(() -> service.list(start, end)).isInstanceOf(InvalidExpenseRequestException.class);
         verifyNoInteractions(repository);
     }

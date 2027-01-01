@@ -1,5 +1,15 @@
 # Retomada da validação real — 001 Despesas
 
+**Evidência adicional em 2026-12-23:** o [relatório 003](../003-resumo-mensal/validation.md)
+registra novos cadastros, listagem, rejeição real 422, recarga/reinício e
+falha de comunicação/recuperação no Chrome contra PostgreSQL real, além da
+suíte de regressão com 214 testes Java e 69 Flutter aprovados. A execução
+complementar confirmou a falha da listagem após 201 e a recuperação pelo
+histórico de um cadastro persistido cuja resposta foi perdida, ambas com
+API real e falha de transporte controlada. As tarefas de aceite ligadas a
+Android, auditoria assistiva e matriz de demonstração permanecem pendentes.
+O histórico original de 001 é mantido abaixo.
+
 Data: 2026-12-20, aproximadamente 21:51–22:05 America/Sao_Paulo.
 **Docker, PostgreSQL, Maven e fluxo real web aprovados nesta retomada.**
 Android e aceite completo multiplataforma permanecem pendentes. Este registro

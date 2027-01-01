@@ -50,9 +50,43 @@ flutter run -d web-server --web-hostname localhost --web-port 3000 --dart-define
 ```
 
 Abra http://localhost:3000. O back-end permite exatamente essa origem em
-CORS, GET/POST e Content-Type/Accept, sem credenciais. Não abra a aplicação
+CORS, GET/POST nas coleções e GET/PUT nos registros individuais. Estes aceitam
+Content-Type/Accept/If-Match e expõem ETag, sem credenciais. Não abra a aplicação
 por 127.0.0.1 nem use outra porta sem revisar explicitamente a origem permitida.
 A porta 8080 continua reservada ao Spring Boot.
+
+## Edição
+
+Os formulários existentes atendem cadastro e edição, com títulos e ações
+distintos. Editar exige GET individual e ETag válidos antes de habilitar
+Salvar alterações. Cancelar não escreve antes do envio. Em conflito ou
+resultado incerto, os campos são preservados e o reenvio bloqueado até uma
+consulta atual; substituir o rascunho requer confirmação explícita. Filtros
+das duas abas e o mês do resumo permanecem independentes.
+
+Testes de cliente e widgets ficam em `test/entry_editing_*_test.dart`.
+O teste integrado usa `integration_test` do SDK Flutter, apenas como dependência
+de desenvolvimento. Com API/PostgreSQL locais e adb reverse configurados,
+execute separadamente das outras verificações:
+
+```powershell
+flutter test --concurrency=1
+flutter test integration_test/entry_editing_live_test.dart -d <device-id> --dart-define=API_BASE_URL=http://127.0.0.1:8080
+```
+
+O teste integrado cria e preserva registros fictícios `Validacao006`.
+Não executar em ambiente com dados reais. Cobertura: edição, cancelamento,
+conflito, filtro e mudança de mês com API real. Opcionalmente, defina
+`LIVE_EXPENSE_ID` e `LIVE_INCOME_ID` para conferir no Android registros
+fictícios já alterados pela web, com
+`--plain-name="live web changes visible on Android"`.
+Comandos e resultados: [validação 006](../specs/006-edicao-lancamentos/validation.md).
+
+No Windows/OneDrive, execute testes, integração e builds em sequência. Se
+assets gerados estiverem bloqueados, encerre a execução correspondente e
+arquive somente a pasta gerada afetada dentro de `frontend/build` antes de
+repetir. Preserve fontes, banco e volume; encerre o servidor Flutter antes
+do build web na mesma pasta.
 
 ## Android (debug local)
 

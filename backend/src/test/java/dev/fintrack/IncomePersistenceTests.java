@@ -45,7 +45,7 @@ class IncomePersistenceTests {
             var flyway = context.getBean(Flyway.class);
             assertThat(context.getEnvironment().getProperty("spring.jpa.hibernate.ddl-auto")).isEqualTo("validate");
             assertThat(context.getEnvironment().getProperty("server.address")).isEqualTo("127.0.0.1");
-            assertThat(flyway.info().applied()).hasSize(2);
+            assertThat(flyway.info().applied()).hasSize(3);
             assertThat(flyway.info().applied()[1].getScript()).isEqualTo("V2__create_incomes.sql");
             assertThat(flyway.getConfiguration().isCleanDisabled()).isTrue();
             assertThat(flyway.getConfiguration().isBaselineOnMigrate()).isFalse();
@@ -66,7 +66,7 @@ class IncomePersistenceTests {
 
         try (var restarted = startApplication()) {
             assertThat(restarted.getBean(IncomeService.class).list().items()).isEqualTo(beforeRestart);
-            assertThat(restarted.getBean(Flyway.class).info().applied()).hasSize(2);
+            assertThat(restarted.getBean(Flyway.class).info().applied()).hasSize(3);
             assertThat(restarted.getBean(JdbcTemplate.class).queryForObject(
                     "SELECT count(*) FROM flyway_schema_history WHERE version = '1' AND success", Long.class)).isEqualTo(1);
         }

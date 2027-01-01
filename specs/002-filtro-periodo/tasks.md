@@ -1,6 +1,6 @@
 # Tarefas — 002 Filtro por período
 
-Status: **aprovado e implementado em 2026-12-21; testes automatizados aprovados; aceite real parcial**.
+Status: **aprovado e implementado em 2026-12-21, testes e web real aprovados na retomada de 2026-12-23. Android pendente**.
 Referências: [spec](spec.md), [plano](plan.md) e [contrato](contracts/openapi.yaml).
 Resultados e evidências em [validation.md](validation.md). Marcar conclusão
 somente com evidência dos critérios indicados, distinguindo API, widgets e
@@ -71,7 +71,7 @@ experiência real em cada plataforma.
   **Verificar:** testes, formatação, análise e build aprovados; registrar
   comandos/resultados e impedimentos. Não usar banco de desenvolvimento
   nos testes automatizados. AC-FP-14 e regressão do recorte 001.
-- [ ] T14 — Validar integração real na web: aplicar/limpar, limites, data
+- [x] T14 — Validar integração real na web: aplicar/limpar, limites, data
   futura de consulta, vazio, erro/recuperação e cadastro com filtro ativo;
   verificar teclado e layout mobile/desktop, recarga e rótulos.
   **Verificar:** AC-FP-02/07 a 13, evidências e versões registradas sem
@@ -100,7 +100,7 @@ experiência real em cada plataforma.
 - T13: `flutter pub get`, formatação Dart (7 arquivos, 0 alterações),
   `flutter analyze` (sem problemas), `flutter test` e `flutter build web`
   aprovados; testes PostgreSQL exclusivamente em Testcontainers isolado.
-- T14 **permanece aberta**: web real parcialmente observada no Edge com
+- T14 **permanecia aberta naquela revisão**: web real parcialmente observada no Edge com
   API/Compose, incluindo consulta completa, erro sem dados antigos e recuperação
   do filtro de dia único. Demais fluxos reais e layout estreito pendentes;
   detalhes e impedimentos em [validation.md](validation.md).
@@ -113,3 +113,17 @@ experiência real em cada plataforma.
 Nenhuma tarefa de integração real foi concluída por inferência a partir
 dos testes automatizados. Não houve commit, push, alteração de V1, exclusão
 de dados, nova dependência ou inclusão de resumo mensal.
+
+## Retomada real — 2026-12-23
+
+- T14 concluída com evidências específicas do [relatório 003](../003-resumo-mensal/validation.md):
+  Chrome com API/PostgreSQL reais, filtro de dia único e de 01/11 a 30/11,
+  intervalo invertido, futuro/vazio, cadastro dentro/fora do filtro,
+  aplicar/limpar por teclado em viewport 360 × 800, desktop, falhas de
+  comunicação, recuperação incerta, recarga e persistência. A lista filtrada
+  foi recuperada após falha do GET com cadastro já confirmado, e o histórico
+  completo recuperou o ID de um cadastro após perda da resposta 201. A seleção
+  do resumo preservou independência. Dados preexistentes preservados.
+- Regressões confirmadas na suíte atual de 214 testes Java e 69 Flutter.
+  T15 segue aberta por ausência de dispositivo/emulador Android e consulta
+  cruzada. Aceite multiplataforma continua parcial.

@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'income.dart';
 import '../expenses/expenses_api.dart' show ApiFailure;
 import '../expenses/expense.dart' show civilDate;
+import '../expenses/entry_editing_api.dart';
 
 enum _IncomeOperation { list, create }
 
@@ -62,6 +63,33 @@ class IncomesApi {
     } catch (_) {
       throw const ApiFailure(
         'Resposta inesperada. Atualize o histórico antes de enviar novamente.',
+        uncertain: true,
+      );
+    }
+  }
+
+  Future<({Income record, String etag})> getById(String id) async {
+    final result = await loadRecordForEditing(client, endpoint, id, timeout);
+    try {
+      return (record: Income.fromJson(result.data), etag: result.etag);
+    } catch (_) {
+      throw const ApiFailure(
+        'Não foi possível interpretar o lançamento atual.',
+      );
+    }
+  }
+
+  Future<Income> update(
+    String id,
+    Map<String, String> input,
+    String etag,
+  ) async {
+    final data = await updateRecord(client, endpoint, id, input, etag, timeout);
+    try {
+      return Income.fromJson(data);
+    } catch (_) {
+      throw const ApiFailure(
+        'Edição não confirmada. Consulte a versão atual antes de salvar novamente.',
         uncertain: true,
       );
     }

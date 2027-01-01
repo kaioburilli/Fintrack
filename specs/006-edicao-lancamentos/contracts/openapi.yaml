@@ -1,0 +1,554 @@
+openapi: 3.1.1
+info:
+  title: FinTrack - Edição de lançamentos
+  version: 0.6.0
+  x-status: accepted
+  description: |
+    Contrato e decisões revisadas aprovados em 2026-12-28 nesta sessão.
+    Contrato parcial aditivo: quatro operações individuais. Contratos 001–005
+    permanecem vigentes sem campos novos nas respostas antigas.
+    Demonstração local com dados fictícios, perfil único e sem autenticação.
+    Regras normativas, precedência, estados e mensagens complementares em ../spec.md.
+    Schemas descrevem dados válidos; estrutura inválida é 400 e conteúdo de
+    domínio inválido é 422, como no cadastro. Calendário, trim, hoje, commit,
+    concorrência e ausência de upsert exigem testes além do schema.
+    Sucessos application/json; problemas application/problem+json; sempre no-store.
+    Accept omitido permitido; clientes aceitam ambos os tipos ou */*.
+    GET rejeita corpo; GET/PUT rejeitam query não vazia, query vazia permitida.
+servers:
+  - url: http://localhost:8080
+security: []
+x-cors:
+  origin: http://localhost:3000
+  allowCredentials: false
+  individualRoutes:
+    methods: [GET, PUT]
+    allowedHeaders: [Content-Type, Accept, If-Match]
+    exposedHeaders: [ETag]
+  description: |
+    OPTIONS de preflight é atendido sem validação de negócio ou banco.
+    Preservar regras exatas das coleções GET/POST e resumos GET, sem novas
+    origens. /api/v1/expenses/summary não deve herdar PUT das rotas individuais.
+    ETag exposto permite leitura pelo Flutter web; Android usa a mesma precondição.
+paths:
+  /api/v1/expenses/{id}:
+    parameters:
+      - $ref: '#/components/parameters/RecordId'
+    get:
+      operationId: getExpenseById
+      summary: Consultar despesa atual para edição.
+      description: |
+        Lê corpo e versão do mesmo snapshot. 200 contém exatamente o DTO
+        existente e ETag forte obrigatório. Não usa snapshot da listagem.
+        Id inválido é 400 antes do banco; UUID válido inexistente neste tipo
+        é 404 mesmo que exista na outra tabela. Sem corpo e sem query não vazia.
+        /api/v1/expenses/summary permanece uma rota literal distinta.
+        Não grava, não retorna lista vazia para inexistência e não usa 415/422.
+      responses:
+        '200':
+          description: Registro atual e tag forte coerente com seu corpo.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            ETag:
+              $ref: '#/components/headers/RecordETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Expense'
+              example: {id: 00000000-0000-4000-8000-000000000001, description: 'Almoço fictício', category: ALIMENTACAO, amount: '100.00', currency: BRL, expenseDate: '2026-12-01'}
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '404':
+          $ref: '#/components/responses/RecordNotFound'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    put:
+      operationId: updateExpense
+      summary: Substituir os quatro campos editáveis da despesa.
+      description: |
+        Atualiza somente registro existente no tipo da rota; nunca cria.
+        Preserva id e tipo; campos completos obrigatórios e validação igual
+        ao cadastro. Não aceita id/type/currency/version ou campos extras.
+        Content-Type application/json obrigatório; charset UTF-8 permitido.
+        If-Match contém uma única tag forte explícita obtida no GET individual.
+        Versão ausente é 428; perfil inválido é 400; tag diferente é 412.
+        Precedência: protocolo/estrutura (400/406/415, sem ordem entre si),
+        domínio (422), ausência de header (428), existência (404), comparação
+        (412), atualização/flush/commit. Todas as rejeições não escrevem.
+        Validar versão atomicamente no banco, inclusive corrida após leitura.
+        Mudança efetiva incrementa versão; no-op também consome versão por
+        incremento otimista forçado até commit. Conflito no flush/commit é 412 com
+        rollback, sem retry e sem sucesso inferido por igualdade de dados.
+        200 somente após commit, DTO normalizado. Sem ETag/Last-Modified no
+        sucesso devido às transformações permitidas (RFC 9110, seção 9.3.4).
+        Nova edição exige novo GET. Timeout, rede, 5xx ou 200 ilegível deixam
+        resultado incerto; nunca repetir escrita automaticamente.
+        Confirmação não depende das recargas posteriores de lista/resumo.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateExpenseRequest'
+            example: {description: '  Almoço fictício  ', category: ALIMENTACAO, amount: '100', expenseDate: '2026-12-01'}
+      responses:
+        '200':
+          description: Registro atualizado após commit, preservando identidade e tipo; sem validadores.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Expense'
+              example: {id: 00000000-0000-4000-8000-000000000001, description: 'Almoço fictício', category: ALIMENTACAO, amount: '100.00', currency: BRL, expenseDate: '2026-12-01'}
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '404':
+          $ref: '#/components/responses/RecordNotFound'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '428':
+          $ref: '#/components/responses/VersionRequired'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/incomes/{id}:
+    parameters:
+      - $ref: '#/components/parameters/RecordId'
+    get:
+      operationId: getIncomeById
+      summary: Consultar receita atual para edição.
+      description: |
+        Lê corpo e versão do mesmo snapshot. 200 contém exatamente o DTO
+        existente e ETag forte obrigatório. Não usa snapshot da listagem.
+        Id inválido é 400 antes do banco; UUID válido inexistente neste tipo
+        é 404 mesmo que exista na outra tabela. Sem corpo e sem query não vazia.
+        /api/v1/expenses/summary permanece uma rota literal distinta.
+        Não grava, não retorna lista vazia para inexistência e não usa 415/422.
+      responses:
+        '200':
+          description: Registro atual e tag forte coerente com seu corpo.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            ETag:
+              $ref: '#/components/headers/RecordETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Income'
+              example: {id: 00000000-0000-4000-8000-000000000001, description: 'Salário fictício', category: SALARIO, amount: '100.00', currency: BRL, receivedDate: '2026-12-01'}
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '404':
+          $ref: '#/components/responses/RecordNotFound'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    put:
+      operationId: updateIncome
+      summary: Substituir os quatro campos editáveis da receita.
+      description: |
+        Atualiza somente registro existente no tipo da rota; nunca cria.
+        Preserva id e tipo; campos completos obrigatórios e validação igual
+        ao cadastro. Não aceita id/type/currency/version ou campos extras.
+        Content-Type application/json obrigatório; charset UTF-8 permitido.
+        If-Match contém uma única tag forte explícita obtida no GET individual.
+        Versão ausente é 428; perfil inválido é 400; tag diferente é 412.
+        Precedência: protocolo/estrutura (400/406/415, sem ordem entre si),
+        domínio (422), ausência de header (428), existência (404), comparação
+        (412), atualização/flush/commit. Todas as rejeições não escrevem.
+        Validar versão atomicamente no banco, inclusive corrida após leitura.
+        Mudança efetiva incrementa versão; no-op também consome versão por
+        incremento otimista forçado até commit. Conflito no flush/commit é 412 com
+        rollback, sem retry e sem sucesso inferido por igualdade de dados.
+        200 somente após commit, DTO normalizado. Sem ETag/Last-Modified no
+        sucesso devido às transformações permitidas (RFC 9110, seção 9.3.4).
+        Nova edição exige novo GET. Timeout, rede, 5xx ou 200 ilegível deixam
+        resultado incerto; nunca repetir escrita automaticamente.
+        Confirmação não depende das recargas posteriores de lista/resumo.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateIncomeRequest'
+            example: {description: '  Salário fictício  ', category: SALARIO, amount: '100', receivedDate: '2026-12-01'}
+      responses:
+        '200':
+          description: Registro atualizado após commit, preservando identidade e tipo; sem validadores.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Income'
+              example: {id: 00000000-0000-4000-8000-000000000001, description: 'Salário fictício', category: SALARIO, amount: '100.00', currency: BRL, receivedDate: '2026-12-01'}
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '404':
+          $ref: '#/components/responses/RecordNotFound'
+        '406':
+          $ref: '#/components/responses/NotAcceptable'
+        '412':
+          $ref: '#/components/responses/VersionConflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '428':
+          $ref: '#/components/responses/VersionRequired'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+components:
+  parameters:
+    RecordId:
+      name: id
+      in: path
+      required: true
+      description: |
+        UUID canônico minúsculo com 36 caracteres, sem trim/abreviação.
+        Não depende de versão UUID específica. Inválido é 400, inexistente
+        no tipo da rota é 404 após demais validações da operação.
+      schema:
+        $ref: '../../001-despesas/contracts/openapi.yaml#/components/schemas/ExpenseId'
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: |
+        Copiar uma única tag forte explícita do GET individual, incluindo aspas.
+        Perfil restrito da API: ausente é 428; vazio, sem aspas, sintaxe inválida,
+        W/, wildcard *, lista ou múltiplos cabeçalhos são 400. OWS externo é
+        permitido; não alterar conteúdo entre aspas. Tag forte sintaticamente
+        válida diferente da atual (inclusive de outro id/tipo) é 412.
+        Sem atualização automática da tag sob um rascunho não revisado.
+      schema:
+        $ref: '#/components/schemas/StrongTag'
+      example: '"expense-00000000-0000-4000-8000-000000000001-v0-r1"'
+  headers:
+    NoStore:
+      $ref: '../../001-despesas/contracts/openapi.yaml#/components/headers/NoStore'
+    RecordETag:
+      required: true
+      description: |
+        Tag forte opaca com aspas, tipo/id/versão e revisão r1; corpo e versão
+        obtidos da mesma leitura. Serialização determinística. Mudanças de
+        representação exigem revisão do sufixo. Somente GET individual.
+        Cliente não interpreta a versão como número. Expor via CORS ETag.
+      schema:
+        type: string
+        pattern: '^"(expense|income)-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}-v(0|[1-9][0-9]*)-r1"$'
+      example: '"expense-00000000-0000-4000-8000-000000000001-v0-r1"'
+  schemas:
+    StrongTag:
+      type: string
+      pattern: '^"[\x21\x23-\x7E\x80-\xFF]*"$'
+      description: |
+        Uma entity-tag forte entre aspas, sem W/. Comparação exata.
+        O parser valida o perfil de uma só tag e cardinalidade do header;
+        schema sozinho não detecta múltiplas linhas de cabeçalho.
+    UpdateExpenseRequest:
+      $ref: '../../001-despesas/contracts/openapi.yaml#/components/schemas/CreateExpenseRequest'
+    Expense:
+      $ref: '../../001-despesas/contracts/openapi.yaml#/components/schemas/Expense'
+    UpdateIncomeRequest:
+      $ref: '../../005-receitas-e-resultado-mensal/contracts/openapi.yaml#/components/schemas/CreateIncomeRequest'
+    Income:
+      $ref: '../../005-receitas-e-resultado-mensal/contracts/openapi.yaml#/components/schemas/Income'
+    Problem:
+      type: object
+      additionalProperties: false
+      required: [type, title, status, detail, instance, code, errors]
+      properties:
+        type: {type: string, format: uri}
+        title: {type: string, minLength: 1}
+        status: {type: integer, enum: [400, 404, 406, 412, 415, 422, 428, 500, 503]}
+        detail: {type: string, minLength: 1}
+        instance:
+          type: string
+          pattern: '^/api/v1/(expenses|incomes)/[^/?#]+$'
+          description: Caminho exato chamado, sem query; pode conter id inválido no erro 400.
+        code:
+          type: string
+          enum: [INVALID_REQUEST, RECORD_NOT_FOUND, NOT_ACCEPTABLE, VERSION_CONFLICT, UNSUPPORTED_MEDIA_TYPE, VALIDATION_ERROR, VERSION_REQUIRED, INTERNAL_ERROR, SERVICE_UNAVAILABLE]
+        errors:
+          type: array
+          items:
+            anyOf:
+              - $ref: '../../001-despesas/contracts/openapi.yaml#/components/schemas/FieldError'
+              - $ref: '../../005-receitas-e-resultado-mensal/contracts/openapi.yaml#/components/schemas/FieldError'
+      description: |
+        Mesmo envelope histórico, schema próprio das operações novas para
+        não ampliar enums/instance dos contratos antigos. Status coincide
+        com HTTP. errors vazio exceto 422; um por campo inválido, sem ordem.
+        Mensagens/códigos/precedência de domínio idênticos ao cadastro do tipo;
+        sem dados sensíveis nem eco de entrada. Somente expenseDate em expenses
+        e receivedDate em incomes. Propriedades comuns do FieldError aceitas
+        por ambos os contratos são validadas por anyOf e restrição por caminho.
+      allOf:
+        - if: {properties: {instance: {pattern: '^/api/v1/expenses/'}}}
+          then:
+            properties:
+              errors:
+                items:
+                  $ref: '../../001-despesas/contracts/openapi.yaml#/components/schemas/FieldError'
+        - if: {properties: {instance: {pattern: '^/api/v1/incomes/'}}}
+          then:
+            properties:
+              errors:
+                items:
+                  $ref: '../../005-receitas-e-resultado-mensal/contracts/openapi.yaml#/components/schemas/FieldError'
+  responses:
+    InvalidRequest:
+      description: Id/estrutura/query/perfil de header inválido; nenhuma escrita.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Problem'
+              - properties:
+                  status: {const: 400}
+                  type: {const: 'urn:fintrack:problem:invalid-request'}
+                  code: {const: INVALID_REQUEST}
+                  title: {const: 'Requisição inválida'}
+                  detail: {const: 'A estrutura da requisição não corresponde ao contrato da operação.'}
+                  errors: {maxItems: 0}
+          example:
+            type: urn:fintrack:problem:invalid-request
+            title: 'Requisição inválida'
+            status: 400
+            detail: 'A estrutura da requisição não corresponde ao contrato da operação.'
+            instance: /api/v1/expenses/00000000-0000-4000-8000-000000000001
+            code: INVALID_REQUEST
+            errors: []
+    RecordNotFound:
+      description: UUID válido inexistente no tipo da rota; não cria registro.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Problem'
+              - properties:
+                  status: {const: 404}
+                  type: {const: 'urn:fintrack:problem:record-not-found'}
+                  code: {const: RECORD_NOT_FOUND}
+                  title: {const: 'Lançamento não encontrado'}
+                  detail: {const: 'O lançamento solicitado não foi encontrado.'}
+                  errors: {maxItems: 0}
+          example:
+            type: urn:fintrack:problem:record-not-found
+            title: 'Lançamento não encontrado'
+            status: 404
+            detail: 'O lançamento solicitado não foi encontrado.'
+            instance: /api/v1/expenses/00000000-0000-4000-8000-000000000001
+            code: RECORD_NOT_FOUND
+            errors: []
+    NotAcceptable:
+      description: Accept incompatível com JSON; nenhuma escrita.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Problem'
+              - properties:
+                  status: {const: 406}
+                  type: {const: 'urn:fintrack:problem:not-acceptable'}
+                  code: {const: NOT_ACCEPTABLE}
+                  title: {const: 'Representação não aceita'}
+                  detail: {const: 'A operação responde em JSON; ajuste o cabeçalho Accept.'}
+                  errors: {maxItems: 0}
+          example:
+            type: urn:fintrack:problem:not-acceptable
+            title: 'Representação não aceita'
+            status: 406
+            detail: 'A operação responde em JSON; ajuste o cabeçalho Accept.'
+            instance: /api/v1/expenses/00000000-0000-4000-8000-000000000001
+            code: NOT_ACCEPTABLE
+            errors: []
+    VersionConflict:
+      description: Precondição falha ou optimistic locking no flush/commit; rollback, vencedor preservado.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Problem'
+              - properties:
+                  status: {const: 412}
+                  type: {const: 'urn:fintrack:problem:version-conflict'}
+                  code: {const: VERSION_CONFLICT}
+                  title: {const: 'Lançamento alterado'}
+                  detail: {const: 'O lançamento foi alterado por outro cliente. Carregue a versão atual antes de salvar novamente.'}
+                  errors: {maxItems: 0}
+          example:
+            type: urn:fintrack:problem:version-conflict
+            title: 'Lançamento alterado'
+            status: 412
+            detail: 'O lançamento foi alterado por outro cliente. Carregue a versão atual antes de salvar novamente.'
+            instance: /api/v1/expenses/00000000-0000-4000-8000-000000000001
+            code: VERSION_CONFLICT
+            errors: []
+    UnsupportedMediaType:
+      description: PUT com mídia não suportada; nenhuma escrita.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Problem'
+              - properties:
+                  status: {const: 415}
+                  type: {const: 'urn:fintrack:problem:unsupported-media-type'}
+                  code: {const: UNSUPPORTED_MEDIA_TYPE}
+                  title: {const: 'Tipo de conteúdo não suportado'}
+                  detail: {const: 'Envie o corpo com Content-Type application/json.'}
+                  errors: {maxItems: 0}
+          example:
+            type: urn:fintrack:problem:unsupported-media-type
+            title: 'Tipo de conteúdo não suportado'
+            status: 415
+            detail: 'Envie o corpo com Content-Type application/json.'
+            instance: /api/v1/expenses/00000000-0000-4000-8000-000000000001
+            code: UNSUPPORTED_MEDIA_TYPE
+            errors: []
+    ValidationError:
+      description: Domínio inválido no PUT; nenhuma alteração nos campos/versão.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Problem'
+              - properties:
+                  status: {const: 422}
+                  type: {const: 'urn:fintrack:problem:validation-error'}
+                  code: {const: VALIDATION_ERROR}
+                  title: {const: 'Dados inválidos'}
+                  detail: {const: 'Corrija os campos indicados e tente novamente.'}
+                  errors: {minItems: 1}
+          example:
+            type: urn:fintrack:problem:validation-error
+            title: 'Dados inválidos'
+            status: 422
+            detail: 'Corrija os campos indicados e tente novamente.'
+            instance: /api/v1/incomes/00000000-0000-4000-8000-000000000001
+            code: VALIDATION_ERROR
+            errors:
+              - field: receivedDate
+                code: FUTURE_DATE
+                message: A data de recebimento não pode ser posterior ao dia atual em America/Sao_Paulo.
+    VersionRequired:
+      description: If-Match ausente no PUT; consultar registro antes de novo envio.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Problem'
+              - properties:
+                  status: {const: 428}
+                  type: {const: 'urn:fintrack:problem:version-required'}
+                  code: {const: VERSION_REQUIRED}
+                  title: {const: 'Versão obrigatória'}
+                  detail: {const: 'Consulte o lançamento e envie o ETag recebido no cabeçalho If-Match.'}
+                  errors: {maxItems: 0}
+          example:
+            type: urn:fintrack:problem:version-required
+            title: 'Versão obrigatória'
+            status: 428
+            detail: 'Consulte o lançamento e envie o ETag recebido no cabeçalho If-Match.'
+            instance: /api/v1/expenses/00000000-0000-4000-8000-000000000001
+            code: VERSION_REQUIRED
+            errors: []
+    InternalError:
+      description: Falha inesperada; GET sem resultado parcial, PUT pode ter resultado incerto.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Problem'
+              - properties:
+                  status: {const: 500}
+                  type: {const: 'urn:fintrack:problem:internal-error'}
+                  code: {const: INTERNAL_ERROR}
+                  title: {const: 'Falha interna'}
+                  detail: {const: 'Não foi possível concluir a operação.'}
+                  errors: {maxItems: 0}
+          example:
+            type: urn:fintrack:problem:internal-error
+            title: 'Falha interna'
+            status: 500
+            detail: 'Não foi possível concluir a operação.'
+            instance: /api/v1/expenses/00000000-0000-4000-8000-000000000001
+            code: INTERNAL_ERROR
+            errors: []
+    ServiceUnavailable:
+      description: Armazenamento indisponível; GET sem resultado parcial, PUT pode ter resultado incerto.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Problem'
+              - properties:
+                  status: {const: 503}
+                  type: {const: 'urn:fintrack:problem:service-unavailable'}
+                  code: {const: SERVICE_UNAVAILABLE}
+                  title: {const: 'Serviço indisponível'}
+                  detail: {const: 'O serviço está temporariamente indisponível.'}
+                  errors: {maxItems: 0}
+          example:
+            type: urn:fintrack:problem:service-unavailable
+            title: 'Serviço indisponível'
+            status: 503
+            detail: 'O serviço está temporariamente indisponível.'
+            instance: /api/v1/expenses/00000000-0000-4000-8000-000000000001
+            code: SERVICE_UNAVAILABLE
+            errors: []
+

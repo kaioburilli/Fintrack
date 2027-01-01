@@ -271,3 +271,15 @@ T03/T19/T20/T23/T24 ficam desmarcadas por conterem matriz, acessibilidade,
 Android ou aceite completo. Cenários manuais de resposta perdida após commit
 e POST confirmado com GET seguinte indisponível também não foram exercitados.
 Sem mudança de código, commit, push, limpeza de dados ou recriação de volume.
+
+## Evidências adicionais na web — 2026-12-23
+
+O [relatório 003](../003-resumo-mensal/validation.md) registra os dois
+cenários de comunicação que estavam pendentes. Após o 201, a listagem
+falhou e a nova consulta recuperou o item sem repetir o cadastro. Quando
+a resposta se perdeu após a gravação, o histórico encontrou o mesmo ID
+persistido pela API. Os dois fluxos usaram Chrome, Spring Boot e PostgreSQL
+reais, com interrupções controladas do transporte.
+
+T03, T19, T20, T23 e T24 continuam abertas pelas parcelas de matriz de
+demonstração, acessibilidade, Android e aceite integrado.

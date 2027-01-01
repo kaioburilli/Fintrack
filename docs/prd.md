@@ -3,9 +3,9 @@
 | Campo | Valor |
 | --- | --- |
 | Produto | FinTrack |
-| Versão do documento | 0.5 (evolução 005 aprovada) |
-| Data | 2026-12-26 |
-| Status | Regras do recorte 001 e evolução 005 aprovadas; aceite multiplataforma pendente |
+| Versão do documento | 0.6 (evoluções 005 e 006 aprovadas) |
+| Data | 2026-12-28 |
+| Status | Recortes anteriores preservados; edição aprovada (§13), implementação e validação registradas separadamente; aceite multiplataforma permanece parcial |
 
 ## 1. Visão do produto
 
@@ -89,6 +89,14 @@ Como usuário, quero selecionar um intervalo de datas para acompanhar meus gasto
 
 O sistema deve permitir selecionar uma data inicial e uma data final, ambas inclusivas, exibir somente as despesas do período e oferecer uma forma de remover o filtro. Intervalos inválidos devem ser rejeitados com uma mensagem clara. A ausência de resultados não deve ser tratada como erro.
 
+O recorte [002 — Filtro por período](../specs/002-filtro-periodo/spec.md),
+aprovado em 2026-12-21, detalha o par opcional no GET e a interação Flutter.
+Limites futuros de consulta são permitidos; cadastro continua rejeitando
+datas futuras. Filtrar aplica o período explicitamente, Limpar consulta tudo
+e o cadastro confirmado mantém o período aplicado. Implementação e evidências
+constam do [relatório 002](../specs/002-filtro-periodo/validation.md), incluindo
+a retomada web real em 2026-12-23. Aceite Android/RF-005 permanece pendente.
+
 ### RF-004 — Resumo mensal
 
 Como usuário, quero visualizar o total de despesas de um mês para compreender meus gastos mensais.
@@ -96,6 +104,15 @@ Como usuário, quero visualizar o total de despesas de um mês para compreender 
 O sistema deve permitir consultar um mês e um ano, identificar o período exibido e apresentar a soma dos valores das despesas ocorridas nesse mês. O resumo deve considerar apenas as despesas desse período, independentemente do filtro aplicado à listagem.
 
 Quando não houver despesas no mês, o total deverá ser R$ 0,00.
+
+O recorte [003 — Resumo mensal](../specs/003-resumo-mensal/spec.md), aprovado
+em 2026-12-22, detalha seleção independente, agregação decimal no PostgreSQL,
+contrato HTTP, seleção de meses futuros e atualização após cadastro confirmado.
+Na retomada de 2026-12-23, back-end e interface Flutter tiveram a suíte
+completa aprovada (214 testes Java, 69 Flutter e build web), além de fluxo
+web real com cadastro, cálculo exato, persistência e recuperação de falhas.
+O [relatório 003](../specs/003-resumo-mensal/validation.md) registra evidências
+de CA-005, parcela de CA-006, CA-011 e os limites do aceite multiplataforma.
 
 ### RF-005 — Acesso multiplataforma
 
@@ -161,8 +178,11 @@ resolve as regras de cadastro/listagem, sem concluir o MVP ou aprovar uso real.
 | PD-004 | Serão permitidas despesas com data futura? | Resolvida em 2026-12-20. | Não. Comparar com a data atual do servidor em America/Sao_Paulo; aceitar hoje. |
 | PD-005 | Quais são as metas mensuráveis de desempenho e disponibilidade, considerando o volume esperado de dados? | Aberta. | Após definir os cenários de uso e medir uma linha de base. |
 
-Persistência, API e Flutter estão implementados; o aceite integrado continua
-bloqueado conforme [relatório de revisão](../specs/001-despesas/validation.md).
+Persistência, API e Flutter, incluindo filtro e resumo, estão implementados.
+Os fluxos web foram validados com API/PostgreSQL reais. O aceite integrado
+permanece parcial por Android e demais pendências identificadas no
+[relatório 003](../specs/003-resumo-mensal/validation.md).
+O [relatório 001](../specs/001-despesas/validation.md) preserva a revisão anterior.
 A restrição a demonstração controlada e dados
 fictícios continua vigente. Não há aprovação de autenticação, publicação,
 uso real, matriz oficial de plataformas ou metas de desempenho.
@@ -184,6 +204,8 @@ O MVP estará concluído quando:
 - [Especificação 001 — Despesas](../specs/001-despesas/spec.md): regras aprovadas e rastreabilidade de RF-001/RF-002, com cobertura parcial dos critérios compostos do MVP.
 - [ADR-0005 — Dinheiro](adr/0005-representacao-monetaria.md), [ADR-0006 — Migrações](adr/0006-migracoes-com-flyway.md) e [ADR-0007 — API](adr/0007-contrato-http-de-despesas.md): decisões aceitas para a implementação do recorte.
 - As próximas funcionalidades serão detalhadas em `specs/`, com especificação, plano técnico, tarefas e critérios de aceitação rastreáveis.
+- [Especificação 002 — Filtro por período](../specs/002-filtro-periodo/spec.md) e [ADR-0008](adr/0008-filtro-periodo-no-get-de-despesas.md): evolução aprovada do GET, preservando o histórico do recorte 001.
+- [Especificação 003 — Resumo mensal](../specs/003-resumo-mensal/spec.md) e [ADR-0009](adr/0009-resumo-mensal-de-despesas.md): contrato e agregação mensal aprovados; validação por etapa.
 
 Este PRD descreve o comportamento e os limites do produto. Decisões de arquitetura devem ser registradas em ADRs. Lacunas de requisito devem ser esclarecidas antes da implementação correspondente; alterações de escopo devem atualizar a documentação antes de orientar o código.
 
@@ -218,3 +240,38 @@ O [ADR-0010](adr/0010-receitas-e-resultado-mensal.md) compara tabela própria
 com tabela unificada e registra a migração aditiva aprovada. Regras,
 categorias, contrato, interface e persistência foram aprovados nesta sessão;
 PD-002/PD-005 e o aceite Android anterior não são resolvidos por esta proposta.
+
+## 13. Evolução proposta — Edição de lançamentos
+
+**Status: evolução e decisões revisadas aprovadas em 2026-12-28 pelo responsável pelo produto nesta sessão; implementação autorizada, aceite separado.**
+
+Esta evolução aprovada permite editar receitas e despesas existentes na web e no
+Android. Preserva integralmente o histórico das seções 2–12, a exclusão de
+edição no escopo inicial e no recorte 005, seus contratos e pendências de
+aceite. A inclusão de edição foi aprovada nesta seção e na spec 006;
+exclusão continua fora do escopo. A evolução 005 permanece aprovada.
+
+| ID novo | Requisito ou regra aprovados em 2026-12-28 |
+| --- | --- |
+| RF-009 | Oferecer Editar em cada receita/despesa; consultar registro atual no servidor antes de preencher descrição, categoria, valor e data; salvar explicitamente no mesmo registro e confirmar somente após persistência. Cancelar antes do envio não altera o banco; sem salvamento automático. |
+| RF-010 | Após edição confirmada, atualizar a lista do tipo e o resumo financeiro do mês aplicado, preservando filtros, mês, seleções ainda não aplicadas e estado da outra aba. Se a data sair do filtro, confirmar e mostrar a lista correspondente ao filtro. Falhas de consulta posteriores mantêm a confirmação e permitem nova tentativa da consulta. |
+| RN-010 | Edição preserva id e tipo e substitui os quatro campos editáveis completos, com as mesmas validações, categorias e normalização do cadastro correspondente (RN-001–003/006–008); registro ausente não é criado. |
+| RN-011 | Impedir sobrescrita silenciosa entre clientes por versão na persistência e precondição de atualização. Leitura individual fornece ETag forte; PUT exige If-Match; versão ausente retorna 428 e conflito retorna 412. Preservar rascunho em conflito, sem mescla/reenvio automáticos; recarga que substitui rascunho requer confirmação explícita. Não adicionar campos incompatíveis aos corpos antigos. |
+| RN-012 | Lista e resumo seguem períodos aplicados independentes, inclusive quando a edição muda mês ou deixa de satisfazer filtro. Consultas novas usam dados persistidos visíveis ao servidor; não há sincronização em tempo real. Resultado incerto exige consulta individual e nova ação explícita, sem inferir sucesso por igualdade dos dados. |
+
+Aplicam-se RNF-001–006 e demonstração controlada com dados fictícios. Qualquer
+migração será aditiva, preservará registros e não editará migrações aplicadas.
+Fora do escopo: exclusão, conversão receita↔despesa, autenticação, alteração
+geral de design e histórico completo de auditoria. PD-002/PD-005 e o aceite
+multiplataforma anterior permanecem pendentes.
+
+Regras ED-01–09 e critérios AC-01–15 aprovados estão na
+[spec 006](../specs/006-edicao-lancamentos/spec.md), com
+[plano e estratégia de testes](../specs/006-edicao-lancamentos/plan.md),
+[tarefas](../specs/006-edicao-lancamentos/tasks.md) e
+[contrato HTTP](../specs/006-edicao-lancamentos/contracts/openapi.yaml).
+O [ADR-0011 aceito](adr/0011-edicao-condicional-de-lancamentos.md) registra
+coluna de versão/@Version, ETag/If-Match, respostas HTTP e compatibilidade.
+Implementação e evidências estão na
+[validação 006](../specs/006-edicao-lancamentos/validation.md); aprovação não
+equivale a aceite antecipado nem encerra pendências anteriores.

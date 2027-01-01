@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'expense.dart';
 import 'expense_summary.dart';
 import 'financial_summary.dart';
+import 'entry_editing_api.dart';
 
 enum _ExpenseOperation { list, summary, create }
 
@@ -13,10 +14,12 @@ class ApiFailure implements Exception {
   final String message;
   final Map<String, String> fields;
   final bool uncertain;
+  final int? status;
   const ApiFailure(
     this.message, {
     this.fields = const {},
     this.uncertain = false,
+    this.status,
   });
 }
 
@@ -102,6 +105,41 @@ class ExpensesApi {
     } catch (_) {
       throw const ApiFailure(
         'Resposta inesperada. Atualize o histórico antes de enviar novamente.',
+        uncertain: true,
+      );
+    }
+  }
+
+  Future<({Expense record, String etag})> getById(String id) async {
+    final result = await loadRecordForEditing(client, endpoint, id, timeout);
+    try {
+      final record = Expense.fromJson(result.data);
+      if (trimDescription(record.description) != record.description) {
+        throw const FormatException();
+      }
+      return (record: record, etag: result.etag);
+    } catch (_) {
+      throw const ApiFailure(
+        'Não foi possível interpretar o lançamento atual.',
+      );
+    }
+  }
+
+  Future<Expense> update(
+    String id,
+    Map<String, String> input,
+    String etag,
+  ) async {
+    final data = await updateRecord(client, endpoint, id, input, etag, timeout);
+    try {
+      final record = Expense.fromJson(data);
+      if (trimDescription(record.description) != record.description) {
+        throw const FormatException();
+      }
+      return record;
+    } catch (_) {
+      throw const ApiFailure(
+        'Edição não confirmada. Consulte a versão atual antes de salvar novamente.',
         uncertain: true,
       );
     }

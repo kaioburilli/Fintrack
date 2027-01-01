@@ -134,6 +134,20 @@ class _IncomePanelState extends State<IncomePanel> {
     await _load();
   }
 
+  Future<void> _editIncome(Income item) async {
+    setState(() => _success = null);
+    final updated = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) =>
+            IncomeForm(api: _api, recordId: item.id, refresh: () => _load()),
+      ),
+    );
+    if (!mounted || updated != true) return;
+    setState(() => _success = 'Receita atualizada com sucesso.');
+    widget.onCreated?.call();
+    await _load();
+  }
+
   @override
   void dispose() {
     _ownedClient?.close();
@@ -234,7 +248,11 @@ class _IncomePanelState extends State<IncomePanel> {
         ),
       if (_error != null) ...[
         Text(
-          '${_success != null ? 'Cadastro confirmado, mas a atualização da lista falhou. ' : ''}${_error!}${_items != null ? ' Histórico não atualizado.' : ''}',
+          '${_success == null
+              ? ''
+              : _success!.contains('atualizada')
+              ? 'Edição confirmada, mas a atualização da lista falhou. '
+              : 'Cadastro confirmado, mas a atualização da lista falhou. '}${_error!}${_items != null ? ' Histórico não atualizado.' : ''}',
         ),
         TextButton(
           key: const ValueKey('retryIncomes'),
@@ -272,6 +290,13 @@ class _IncomePanelState extends State<IncomePanel> {
                   item.displayAmount,
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
+                TextButton(
+                  onPressed: () => _editIncome(item),
+                  child: Text(
+                    'Editar',
+                    semanticsLabel: 'Editar receita ${item.description}',
+                  ),
+                ),
               ],
             ),
           ),
@@ -283,7 +308,13 @@ class _IncomePanelState extends State<IncomePanel> {
 class IncomeForm extends StatefulWidget {
   final IncomesApi api;
   final Future<bool> Function() refresh;
-  const IncomeForm({super.key, required this.api, required this.refresh});
+  final String? recordId;
+  const IncomeForm({
+    super.key,
+    required this.api,
+    required this.refresh,
+    this.recordId,
+  });
   @override
   State<IncomeForm> createState() => _IncomeFormState();
 }
@@ -296,6 +327,102 @@ class _IncomeFormState extends State<IncomeForm> {
   String? _category, _message;
   Map<String, String> _errors = {};
   bool _saving = false, _uncertain = false;
+  bool _loading = false, _blocked = false, _notFound = false;
+  String? _etag;
+  int _loadGeneration = 0, _loadedRevision = 0;
+  bool get _editing => widget.recordId != null;
+  bool get _enabled => !_saving && !_loading && (!_editing || _etag != null);
+
+  @override
+  void initState() {
+    super.initState();
+    if (_editing) _loadCurrent();
+  }
+
+  @override
+  void didUpdateWidget(covariant IncomeForm oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.recordId != widget.recordId) {
+      _loadGeneration++;
+      _saving = false;
+      _etag = null;
+      _blocked = false;
+      _notFound = false;
+      _uncertain = false;
+      _description.clear();
+      _amount.clear();
+      _date.clear();
+      _category = null;
+      if (_editing) _loadCurrent();
+    }
+  }
+
+  Future<void> _loadCurrent() async {
+    final generation = ++_loadGeneration;
+    final wasUncertain = _uncertain;
+    setState(() {
+      _loading = true;
+      _message = null;
+    });
+    try {
+      final current = await widget.api.getById(widget.recordId!);
+      if (!mounted || generation != _loadGeneration) return;
+      setState(() {
+        _form.currentState?.reset();
+        _description.text = current.record.description;
+        _category = current.record.category;
+        _amount.text = current.record.amount.replaceAll('.', ',');
+        _date.text = current.record.displayDate;
+        _etag = current.etag;
+        _loadedRevision++;
+        _blocked = false;
+        _notFound = false;
+        _uncertain = false;
+        _errors = {};
+        _message = wasUncertain
+            ? 'Versão atual carregada. A consulta não confirma a tentativa anterior. Revise os dados antes de salvar.'
+            : null;
+      });
+    } on ApiFailure catch (error) {
+      if (mounted && generation == _loadGeneration) {
+        setState(() {
+          _message = error.message;
+          _notFound = error.status == 404;
+        });
+      }
+    } finally {
+      if (mounted && generation == _loadGeneration) {
+        setState(() => _loading = false);
+      }
+    }
+  }
+
+  Future<void> _reloadCurrent() async {
+    if (_saving || _loading) return;
+    if (_etag != null) {
+      final replace = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Substituir rascunho?'),
+          content: const Text(
+            'Carregar a versão atual substituirá os dados digitados pelos dados do servidor. A consulta não confirma uma tentativa anterior de edição.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Manter rascunho'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Carregar versão atual'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || replace != true) return;
+    }
+    await _loadCurrent();
+  }
 
   String? _validate(String field, String value) {
     if (_errors.containsKey(field)) return _errors[field];
@@ -310,33 +437,52 @@ class _IncomeFormState extends State<IncomeForm> {
   }
 
   Future<void> _save() async {
-    if (_saving || _uncertain) return;
+    if (_saving ||
+        _uncertain ||
+        _loading ||
+        _blocked ||
+        _notFound ||
+        (_editing && _etag == null)) {
+      return;
+    }
     setState(() {
       _errors = {};
       _message = null;
       _uncertain = false;
     });
     if (!_form.currentState!.validate()) return;
+    final generation = _loadGeneration;
     setState(() => _saving = true);
     try {
-      await widget.api.create({
+      final input = <String, String>{
         'description': trimDescription(_description.text),
         'category': _category!,
         'amount': decimalAmount(parseCents(_amount.text)),
         'receivedDate': civilDate(_date.text),
-      });
-      if (mounted) Navigator.pop(context, true);
+      };
+      if (_editing) {
+        await widget.api.update(widget.recordId!, input, _etag!);
+      } else {
+        await widget.api.create(input);
+      }
+      if (mounted && generation == _loadGeneration) {
+        Navigator.pop(context, true);
+      }
     } on ApiFailure catch (error) {
-      if (mounted) {
+      if (mounted && generation == _loadGeneration) {
         setState(() {
-          _errors = error.fields;
+          _errors = Map.of(error.fields);
           _message = error.message;
           _uncertain = error.uncertain;
+          _blocked = _editing && [412, 428].contains(error.status);
+          _notFound = _editing && error.status == 404;
         });
         _form.currentState!.validate();
       }
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted && generation == _loadGeneration) {
+        setState(() => _saving = false);
+      }
     }
   }
 
@@ -352,7 +498,7 @@ class _IncomeFormState extends State<IncomeForm> {
   Widget build(BuildContext context) => PopScope(
     canPop: !_saving,
     child: Scaffold(
-      appBar: AppBar(title: const Text('Nova receita')),
+      appBar: AppBar(title: Text(_editing ? 'Editar receita' : 'Nova receita')),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 600),
@@ -363,14 +509,16 @@ class _IncomeFormState extends State<IncomeForm> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (_loading) const Text('Carregando lançamento…'),
                   TextFormField(
                     controller: _description,
-                    enabled: !_saving,
+                    enabled: _enabled,
                     decoration: const InputDecoration(labelText: 'Descrição'),
                     validator: (value) => _validate('description', value ?? ''),
                     onChanged: (_) => _errors.remove('description'),
                   ),
                   DropdownButtonFormField<String>(
+                    key: ValueKey(_loadedRevision),
                     initialValue: _category,
                     decoration: const InputDecoration(labelText: 'Categoria'),
                     items: incomeCategories.entries
@@ -381,7 +529,7 @@ class _IncomeFormState extends State<IncomeForm> {
                           ),
                         )
                         .toList(),
-                    onChanged: _saving
+                    onChanged: !_enabled
                         ? null
                         : (value) {
                             setState(() {
@@ -395,7 +543,7 @@ class _IncomeFormState extends State<IncomeForm> {
                   ),
                   TextFormField(
                     controller: _amount,
-                    enabled: !_saving,
+                    enabled: _enabled,
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
@@ -408,7 +556,7 @@ class _IncomeFormState extends State<IncomeForm> {
                   ),
                   TextFormField(
                     controller: _date,
-                    enabled: !_saving,
+                    enabled: _enabled,
                     keyboardType: TextInputType.datetime,
                     decoration: const InputDecoration(
                       labelText: 'Data de recebimento (DD/MM/AAAA)',
@@ -420,7 +568,7 @@ class _IncomeFormState extends State<IncomeForm> {
                   ),
                   const SizedBox(height: 24),
                   if (_message != null) Text(_message!),
-                  if (_uncertain)
+                  if (_uncertain && !_editing)
                     TextButton(
                       onPressed: _saving
                           ? null
@@ -439,9 +587,38 @@ class _IncomeFormState extends State<IncomeForm> {
                         'Consultar histórico antes de reenviar',
                       ),
                     ),
+                  if (_editing &&
+                      !_notFound &&
+                      (_etag == null || _blocked || _uncertain))
+                    TextButton(
+                      onPressed: _saving || _loading ? null : _reloadCurrent,
+                      child: Text(
+                        _etag == null
+                            ? 'Tentar novamente'
+                            : 'Carregar versão atual',
+                      ),
+                    ),
+                  if (_editing && _uncertain)
+                    const Text(
+                      'Cancelar não reverte uma possível gravação já enviada.',
+                    ),
                   FilledButton(
-                    onPressed: _saving || _uncertain ? null : _save,
-                    child: Text(_saving ? 'Salvando…' : 'Salvar receita'),
+                    onPressed: !_enabled || _uncertain || _blocked || _notFound
+                        ? null
+                        : _save,
+                    child: Text(
+                      _saving
+                          ? 'Salvando…'
+                          : _editing
+                          ? 'Salvar alterações'
+                          : 'Salvar receita',
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _saving
+                        ? null
+                        : () => Navigator.pop(context, false),
+                    child: const Text('Cancelar'),
                   ),
                 ],
               ),

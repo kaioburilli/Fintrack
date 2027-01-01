@@ -9,6 +9,10 @@
 
 ## Contexto e critérios
 
+Evolução em 2026-12-21: o [ADR-0008](0008-filtro-periodo-no-get-de-despesas.md)
+substitui a restrição de query somente no GET. Este documento e o contrato
+001 preservam o histórico; as demais decisões continuam vigentes.
+
 RF-001 e RF-002 precisam de um contrato comum para os futuros clientes
 Flutter Android/web. Devem preservar valores, rejeitar entradas ambíguas,
 confirmar apenas persistência efetiva e distinguir falhas de validação de

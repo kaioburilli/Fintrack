@@ -38,6 +38,29 @@ gerada antes de repetir. Evite builds simultâneos na mesma pasta.
 Para encerrar use q no Flutter, Ctrl+C na API e `docker compose stop` na
 raiz. O volume conserva os registros.
 
+## Edição de receitas e despesas
+
+Cada item tem a ação **Editar**. O formulário consulta o registro atual no
+servidor e permite alterar descrição, categoria, valor e data. Use **Salvar
+alterações** para persistir ou **Cancelar** para descartar o rascunho antes do
+envio. Sem salvamento automático; identidade e tipo são preservados.
+
+Após confirmação, a lista do tipo e o resumo são consultados novamente com
+os períodos aplicados. Se a data sair do filtro, o item deixa de aparecer;
+filtros e mês são mantidos. Falha posterior de consulta mantém a confirmação.
+
+Em conflito, o rascunho é preservado e o envio fica bloqueado. **Carregar
+versão atual** pede confirmação antes de substituí-lo. Após timeout ou perda
+de resposta, não há reenvio automático: consulte e revise os dados antes de
+uma nova gravação explícita. Cancelar não reverte uma escrita já enviada.
+
+GET/PUT `/api/v1/expenses/{id}` e `/api/v1/incomes/{id}` usam ETag/If-Match,
+sem campos novos nas respostas antigas. Versão ausente retorna 428 e conflito
+412. PUT não cria registro ausente. V3 acrescenta version às duas tabelas sem
+editar V1/V2. CORS mantém localhost:3000 e permite PUT/If-Match nas rotas
+individuais, com ETag exposto. Veja a
+[validação 006](specs/006-edicao-lancamentos/validation.md).
+
 ## Integração contínua
 
 O [workflow](.github/workflows/ci.yml) define push em main, PR para main e
@@ -83,7 +106,10 @@ O [recorte 005](specs/005-receitas-e-resultado-mensal/spec.md) e o
 [ADR-0010](docs/adr/0010-receitas-e-resultado-mensal.md) foram aprovados em
 2026-12-26; evidências e limitações estão em
 [validation.md](specs/005-receitas-e-resultado-mensal/validation.md).
-Autenticação, edição e exclusão permanecem fora desta entrega.
+O [recorte 006](specs/006-edicao-lancamentos/spec.md), aprovado em 2026-12-28,
+acrescenta edição de receitas e despesas. Autenticação e exclusão continuam
+fora do escopo. Resultados e limites estão na
+[validação 006](specs/006-edicao-lancamentos/validation.md).
 A execução é local, de perfil único e somente com dados fictícios.
 
 ## Escopo planejado do MVP
@@ -92,6 +118,7 @@ A execução é local, de perfil único e somente com dados fictícios.
 - Listagem e filtro por período.
 - Resumo mensal de gastos.
 - Evolução 005 aprovada: receitas efetivamente recebidas e resultado financeiro mensal.
+- Evolução 006 aprovada: edição explícita de receitas e despesas com controle de versão.
 - Acesso pelas plataformas mobile e web.
 
 O FinTrack registra informações de despesas. Não realiza pagamentos,

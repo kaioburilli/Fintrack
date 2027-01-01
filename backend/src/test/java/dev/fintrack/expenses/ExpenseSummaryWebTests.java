@@ -35,6 +35,9 @@ class ExpenseSummaryWebTests {
     @MockitoBean
     private ExpenseRepository repository;
 
+    @MockitoBean
+    private jakarta.persistence.EntityManager entityManager;
+
     @Test
     void callsOnlyTheScalarRepositoryQueryWithInclusiveMonthBounds() throws Exception {
         var first = LocalDate.of(9999, 12, 1);

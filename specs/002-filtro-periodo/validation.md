@@ -1,5 +1,14 @@
 # Validação — 002 Filtro por período
 
+**Retomada em 2026-12-23:** T14 (web real) concluída com os fluxos específicos
+registrados no [relatório 003](../003-resumo-mensal/validation.md), incluindo
+aplicar/limpar, limites inclusivos, futuro/vazio, validação, cadastro com
+filtro, falha e recuperação, inclusive falha da listagem após confirmação
+do cadastro e consulta ao histórico após perda da resposta, recarga e
+layout/teclado. A suíte atual passou com 214 testes Java e 69 Flutter.
+T15 (Android/intercâmbio) permanece aberta.
+O histórico da revisão original segue abaixo.
+
 Data: 2026-12-21. [Spec](spec.md), [plano](plan.md), [tarefas](tasks.md),
 [contrato](contracts/openapi.yaml) e [ADR-0008](../../docs/adr/0008-filtro-periodo-no-get-de-despesas.md).
 RP-01 a RP-09 e D-01 a D-06 aprovados pelo usuário nesta sessão.

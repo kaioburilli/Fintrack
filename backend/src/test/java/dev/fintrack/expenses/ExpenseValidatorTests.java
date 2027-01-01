@@ -131,7 +131,7 @@ class ExpenseValidatorTests {
     @Test
     void aggregatesDomainErrorsWithoutCallingTheRepository() {
         ExpenseRepository repository = mock(ExpenseRepository.class);
-        ExpenseService service = new ExpenseService(repository, validator);
+        ExpenseService service = new ExpenseService(repository, validator, org.mockito.Mockito.mock(jakarta.persistence.EntityManager.class));
         var failure = assertThrows(ExpenseValidationException.class,
                 () -> service.create(new CreateExpenseRequest(" ", "INVALID", "1.230", "2026-12-20")));
         assertThat(failure.getErrors()).extracting(ExpenseFieldError::field)
