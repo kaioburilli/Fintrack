@@ -18,7 +18,7 @@ Executar em quatro entregas, acompanhando [C1–C4](spec.md) e atualizando
    Centralizar somente regras equivalentes. Verificar regressões com
    JDK 21 e Maven Wrapper `verify`, incluindo PostgreSQL isolado por
    Testcontainers; nunca usar o banco de desenvolvimento para testes.
-4. **Demonstração — pendente:** executar os roteiros locais contra API/Compose
+4. **Demonstração — entrega 4 parcial, limites registrados:** executar os roteiros locais contra API/Compose
    com dados fictícios preservados. Conferir web e Android com a versão
    resultante das extrações, intercâmbio e reinício. Encerrar servidor Flutter
    antes de build na mesma pasta e executar verificações em sequência.
@@ -87,3 +87,37 @@ persistência e edição; acrescentar regressão do advice descoberto pelo Sprin
 nas três funcionalidades, com mensagens, campos, mídia, no-store e conflitos.
 Executar JDK 21 + Maven Wrapper verify com PostgreSQL 18 Testcontainers isolado,
 conferir contratos/diffs/links e registrar resultados reais nesta entrega.
+
+## Verificação da edição — entrega 4
+
+Base inicial `1b387f54cdf3fcd2393fbe2b20f5e4ad1bcdd1e0`, working tree e índice
+limpos. Preservar código e evidências de 005/006 e das entregas 1–3. A edição
+já existe; não criar outra solução nem alterar domínio, schema ou dependências.
+
+1. Reutilizar EntryEditingApiTests/TestcontainersConfiguration e seus helpers.
+   Acrescentar um único teste encadeado para receita 200.00, despesa 100.00 e
+   edição da mesma despesa para 10.00 no mês 12/2026. Conferir totais
+   200.00/100.00/100.00 → 200.00/10.00/190.00, diferença BigDecimal 90.00,
+   id/cardinalidade, nova leitura HTTP e JDBC fora do contexto JPA, nova tag e
+   rejeição 412 da tag original sem alterar dados/totais. Preservar os testes
+   anteriores de mudança de mês, no-op, disputa coordenada e rollback.
+2. Executar Maven Wrapper verify isolado. Em sequência na pasta frontend:
+   formatação lib/test/integration_test, analyze, suíte concurrency=1, build
+   web e integração Android disponível. Não manter servidor Flutter durante
+   testes/builds na mesma pasta; guardar logs locais em target/build ignorados.
+3. Para a demonstração, inventariar serviços/dispositivos antes de iniciar e
+   usar somente o Compose/volume existente, API e clientes reais. Fotografar
+   o estado dos registros anteriores por leituras, sem expor credenciais.
+   Criar pelo Android somente uma despesa identificável `Validacao007`, 100.00,
+   com data no mesmo mês do resumo. Conferir na web e registrar totais reais,
+   incluindo os demais lançamentos; editar no Android para 10.00 e confirmar
+   na web o mesmo id e deltas exatos de -90.00 nas saídas / +90.00 no resultado,
+   com entradas inalteradas. Recarregar clientes e conferir persistência.
+4. Separar testes de cliente/widgets, integração Android automatizada,
+   inspeção visual no emulador e aparelho físico. Capturar formulário, teclado,
+   botões, mensagens e resumo quando acessíveis. Uma falha de captura ou
+   interrupção do controle visual não equivale a aceite; concluir verificações
+   independentes e registrar o bloqueio. Preservar histórico e decisões abertas.
+5. Conferir links/diff e registrar resultados atuais, fixtures, capturas e
+   pendências. Encerrar apenas serviços iniciados nesta sessão, preservando
+   o volume e os registros. Fornecer comandos git add sem staging/commit/push.

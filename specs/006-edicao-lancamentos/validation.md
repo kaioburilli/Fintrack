@@ -276,3 +276,13 @@ volume preservado; emulador conectado. Servidor web temporário encerrado
 (porta 3000 sem listener) e apenas navegadores de teste temporários fechados.
 Logs, drivers auxiliares de validação e artefatos de build ficaram ignorados;
 não foram incluídos nos arquivos de entrega.
+
+## Retomada posterior — manutenção 007 (02/01/2027)
+
+Os resultados acima preservam a execução de 28/12/2026. A nova verificação
+da edição existente, incluindo receita 200.00/despesa 100.00 → 10.00,
+diferença exata de 90.00, leitura JDBC independente e rejeição da versão
+antiga, está no [relatório 007](../007-manutencao-e-demonstracao/validation.md).
+Ele registra separadamente os comandos atuais, a integração Android e os
+bloqueios da demonstração visível. O aceite parcial de AC-15 continua explícito;
+esta referência não converte testes automatizados em inspeção visual/física.

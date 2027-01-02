@@ -5,6 +5,8 @@ A primeira sessão executou a entrega 1, documental. A segunda entrega foi
 autorizada em 02/01/2027 para extrair a apresentação do resumo Flutter.
 A terceira entrega foi autorizada em 02/01/2027 para organizar conceitos
 Java compartilhados, como refatoração interna com contratos preservados.
+A quarta entrega foi autorizada em 02/01/2027 para verificar a edição já
+existente e consolidar evidências automatizadas, Android e web.
 As sessões seguintes devem atualizar este mesmo recorte com implementação,
 tarefas e evidências, conforme a entrega solicitada.
 
@@ -34,7 +36,7 @@ Referências: [PRD](../../docs/prd.md), [ADRs](../../docs/adr/README.md),
   contratos HTTP, validações, valores exatos e controle de edição.
   Rastreabilidade: RN-001–003/006–008/010–012 e contratos 001–006.
   Não alterar migrações aplicadas ou acrescentar dependências sem necessidade.
-- **C4 — Demonstração Android/web (pendente):** consolidar roteiro reproduzível
+- **C4 — Demonstração Android/web (parcial na entrega 4; parcela visual interrompida):** consolidar roteiro reproduzível
   de cadastro, filtros, resumo e edição, intercâmbio entre clientes e
   persistência após reinício. Registrar separadamente widgets, integração
   web e Android, incluindo layout/teclado e limitações de dispositivo.

@@ -129,6 +129,12 @@ forneça explicitamente API_BASE_URL. Testes usam MockClient, sem rede ou banco.
 
 ## Estado da validação
 
+A retomada de 02/01/2027 preserva a edição existente e separa os resultados
+atuais de cliente/widgets, build web, integração Android e inspeção visual no
+[relatório 007](../specs/007-manutencao-e-demonstracao/validation.md).
+Build web e teste automatizado no emulador não concluem a demonstração visual
+nem substituem teste em aparelho físico.
+
 Recorte 005 aprovado em 2026-12-26: 123 testes Flutter, análise/formatação e
 build web passaram. Cadastro/filtro/resumo e erro/recuperação foram observados
 na web com API/PostgreSQL reais. O APK novo foi compilado, instalado e iniciado

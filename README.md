@@ -24,6 +24,9 @@ parcial: há testes integrados no emulador, mas a inspeção visual Android,
 o teclado virtual e a validação em aparelho físico ainda têm pendências.
 Consulte as [evidências 005](specs/005-receitas-e-resultado-mensal/validation.md)
 e [006](specs/006-edicao-lancamentos/validation.md) para o alcance de cada validação.
+A retomada de manutenção de 02/01/2027, com o cenário automatizado de edição
+100,00 → 10,00 e os limites atuais da demonstração, está registrada no
+[relatório 007](specs/007-manutencao-e-demonstracao/validation.md).
 
 ## Aparência
 

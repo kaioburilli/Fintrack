@@ -22,9 +22,18 @@ As próximas sessões devem atualizar estes mesmos arquivos.
 - [x] T09 Organizar regras e verificar contratos/regressões com Maven e Testcontainers.
 - [x] T10 Registrar resultados e limitações desta entrega.
 
-## Entrega 4 — Demonstração Android/web (C4) — pendente
+## Entrega 4 — Demonstração Android/web (C4) — parcial; visual interrompido
 
 - [ ] T11 Consolidar e executar roteiro local com dados fictícios e persistência.
 - [ ] T12 Registrar separadamente widgets, web real e Android; conferir intercâmbio.
 - [ ] T13 Conferir layout/teclado e dispositivo; manter pendências sem evidência.
-- [ ] T14 Atualizar documentação e validação final sem encerrar decisões abertas.
+- [x] T14 Atualizar documentação e validação final sem encerrar decisões abertas.
+- [x] T15 Reutilizar a suíte PostgreSQL isolada para 200.00/100.00 → 200.00/10.00,
+  delta 90.00, identidade/cardinalidade, leitura JDBC e conflito sem alterar totais.
+- [x] T16 Executar e registrar verificações finais Maven, Flutter, build web e
+  integração Android disponível; conferir preservação dos dados e encerrar temporários.
+
+T11–T13 não podem ser concluídas somente pelos testes automatizados. Nesta
+retomada, captura nativa Android falhou e a recuperação do controle visual foi
+interrompida pelo Esc físico. Roteiro detalhado no plano; evidências históricas
+005/006 preservadas, sem declarar novas capturas/aceite visual ou aparelho físico.

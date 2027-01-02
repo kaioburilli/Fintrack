@@ -297,5 +297,195 @@ Sem commit ou push; comandos de staging fornecidos ao final da sessão.
 
 ## Entrega 4 — Demonstração Android/web (C4)
 
-Pendente. Registrar separadamente widgets, integração web e Android, com
-ambientes, comandos, capturas, intercâmbio, reinício e limites de aceite.
+Retomada em 02/01/2027. Base `1b387f54cdf3fcd2393fbe2b20f5e4ad1bcdd1e0`,
+working tree e índice limpos. Lidos AGENTS.md, recorte 007, README/guia Flutter,
+ADR-0011, especificações, testes e validações 005/006. Preservado o histórico
+anterior. Esta entrega verifica a edição existente; não implementa outra solução.
+
+### Parte A — Integração automatizada com PostgreSQL isolado
+
+Reutilizada a suíte
+[EntryEditingApiTests](../../backend/src/test/java/dev/fintrack/EntryEditingApiTests.java),
+com seus helpers HTTP e TestcontainersConfiguration/ServiceConnection existentes.
+Acrescentado somente `reducingExpenseByNinetyUpdatesExactMonthlyTotalsAndRejectsStaleVersion`;
+mantida a cobertura anterior de alteração de mês, precisão, identidade,
+cardinalidade, no-op, A–B–A, concorrência coordenada e rollback no commit.
+
+Fixtures `Manutenção 007 receita fictícia` e `Manutenção 007 despesa fictícia`,
+ambas em 19/12/2026, criadas por POST no banco temporário Testcontainers.
+UUIDs gerados pela API; uma receita e uma despesa. Nenhuma fixture da Parte A
+é inserida no banco de desenvolvimento.
+
+| Momento | Entradas | Saídas | Resultado |
+| --- | ---: | ---: | ---: |
+| Após receita 200.00 e despesa 100.00 | 200.00 | 100.00 | 100.00 |
+| Após GET/ETag e PUT da mesma despesa para 10.00 | 200.00 | 10.00 | 190.00 |
+| Após tentativa 1.00 com a tag antiga, rejeitada com 412 | 200.00 | 10.00 | 190.00 |
+
+Delta do resultado comparado com `BigDecimal`: **90.00 exatos**. Valores HTTP
+continuam strings de duas casas, sem ponto flutuante. O teste confere mesmo id,
+uma linha em cada tabela, nova leitura JDBC de amount 10.00/versão 1 fora do
+contexto de persistência JPA, GET independente com corpo idêntico e ETag nova,
+VERSION_CONFLICT e ausência de alteração de dados/totais após a rejeição.
+
+Comandos em `backend`, com JDK 21 selecionado conforme AGENTS.md:
+
+```powershell
+$env:JAVA_HOME = 'C:\Program Files\Eclipse Adoptium\jdk-21.0.13.10002-hotspot'
+$env:Path = "$env:JAVA_HOME\bin;$env:Path"
+.\mvnw.cmd verify
+```
+
+**BUILD SUCCESS, saída 0, 411 testes, zero falhas/erros/ignorados, 5 min 47 s**,
+concluído às 11:52:21 -03:00. EntryEditingApiTests: 24 casos aprovados, incluindo
+o novo cenário. Relatórios Surefire e `backend/target/maintenance4-verify.log`
+locais/ignorados. Todos os testes Maven usam PostgreSQL isolado; não carregam
+`.env` nem apontam para o banco Compose.
+
+### Parte B — Demonstração visível: controle interrompido
+
+Inventário inicial: nenhuma API na porta 8080, nenhum servidor web na 3000,
+nenhum container em execução, nenhum Android conectado; daemon adb já existente.
+Docker Desktop já disponível. Iniciados nesta sessão Compose PostgreSQL sobre
+o volume existente e emulador `Medium_Phone_API_37.0` com `-no-snapshot-save`.
+API JAR verificada iniciada depois do Maven, com `.env` importado somente no
+processo filho, sem exibir credenciais.
+
+Ambiente Android: serial `emulator-5554`, Android 17/API 37, x86_64. Nenhum
+aparelho físico conectado. Flutter 3.47.9/Dart 3.13.7, Windows 10 19045.6466,
+Chrome 159.0.8154.113 e Edge 159.0.4402.78 detectados. Detectar navegador não
+comprova execução da aplicação web.
+
+O host de acesso estruturado ao navegador retornou `The browser access host
+is unavailable`. Nenhuma aba pessoal foi acessada. A primeira captura nativa
+do emulador retornou `encode capture bitmap failed: window crop is outside
+captured monitor`, como no histórico 005/006. A recuperação por nova seleção
+da janela/ativação foi interrompida pelo Esc físico; Computer Use informou
+`Computer Use was stopped by the user with the physical Escape key`.
+Novas interações visuais foram interrompidas conforme a skill computer-use.
+Pedido de orientação enviado ao usuário; verificações independentes continuam.
+
+Leitura inicial real da API/Compose às 11:53, antes da integração Android:
+**13 despesas e 3 receitas**, saúde UP. Janeiro/2027: 0.00/0.00/0.00;
+dezembro/2026: **100.40/36.10/64.30** (entradas/saídas/resultado).
+Snapshot local ignorado em `backend/target/maintenance4-baseline.json`.
+Esses totais incluem os registros históricos, não as fixtures isoladas da Parte A.
+
+O roteiro visível de cadastro Android 100.00 → edição 10.00, atualização web,
+capturas de formulário/teclado/botões/mensagens/resumo e recarga dos dois clientes
+permanece sem execução/evidência nesta retomada. Não se usa o teste Maven nem
+capturas antigas para declarar esse cenário concluído.
+
+### Parte C — Cliente/widgets, build e integração Android
+
+SDK executado diretamente, evitando os wrappers .bat que haviam travado nas
+sessões anteriores. Comandos na pasta `frontend`, em sequência e sem servidor
+Flutter ativo na mesma pasta:
+
+```powershell
+$dartSdk = 'C:\Users\Padre\develop\flutter\bin\cache\dart-sdk\bin\dart.exe'
+$flutterTool = 'C:\Users\Padre\develop\flutter\bin\cache\flutter_tools.snapshot'
+& $dartSdk format --output=none --set-exit-if-changed lib test integration_test
+& $dartSdk $flutterTool analyze
+& $dartSdk $flutterTool test --concurrency=1
+& $dartSdk $flutterTool build web
+```
+
+- **Formatação:** 23 arquivos, zero alterações, saída 0.
+- **Análise:** sem problemas, 131,6 s, saída 0.
+- **Cliente/widgets:** 197 testes aprovados, 2 min 34 s, saída 0. Mantida a suíte
+  integral, incluindo os 52 casos de cliente e 22 de widgets de edição, erros,
+  confirmação independente, filtros/mês, precisão, layout e teclado controlados.
+- **Build web:** aprovado, 63,5 s, saída 0, `frontend/build/web`. Wasm dry run
+  passou; avisos não impeditivos de CupertinoIcons ausente e tree shaking de
+  MaterialIcons já conhecidos. Não houve execução atual em navegador real.
+
+Logs locais ignorados em `frontend/build/maintenance4-format.log`,
+`maintenance4-analyze.log`, `maintenance4-test.log` e `maintenance4-web-build.log`.
+
+**Integração Android automatizada — emulador, sem mocks HTTP/banco:** reutilizado
+integralmente `integration_test/entry_editing_live_test.dart`, sem acrescentar
+outro teste Flutter ou modificar a edição. Comandos, executados após build web:
+
+```powershell
+$adbTool = 'C:\Users\Padre\AppData\Local\Android\Sdk\platform-tools\adb.exe'
+& $adbTool -s emulator-5554 reverse tcp:8080 tcp:8080
+& $dartSdk $flutterTool test integration_test/entry_editing_live_test.dart -d emulator-5554 --dart-define=API_BASE_URL=http://127.0.0.1:8080
+```
+
+Primeira tentativa: falha de `:app:cleanMergeDebugAssets`, incapaz de remover
+pastas geradas fonts/shaders/flutter_assets no diretório sincronizado. Nenhum
+teste chegou a executar nessa tentativa. Após conferir os caminhos absolutos
+dentro de `frontend/build`, arquivada somente
+`build/app/intermediates/assets/debug/mergeDebugAssets` em
+`build/maintenance4-mergeDebugAssets-before-retry`, sem apagar fontes ou dados.
+
+Repetição: **assembleDebug aprovado em 28,1 s, APK instalado em 1,384 s; dois
+testes aprovados em 45 s após iniciar, saída 0**. Logs locais ignorados
+`maintenance4-android-integration.log` e `maintenance4-android-integration-retry.log`.
+Essa execução CLI de testes permaneceu separada do controle Windows por
+Computer Use interrompido. Não há nova inspeção visual ou captura Android.
+
+Cobertura atual de ambos os tipos: GET/ETag, cancelamento sem escrita,
+rascunho mantido após 412 provocado por outro cliente HTTP, confirmação para
+recarregar, edição com mesmo id, filtros preservados e mudança de mês/data,
+com atualização exata em centavos. O teste reutilizado cria 0.10, concorre com
+0.30, salva 0.20 e move para 15/11/2026 com 0.40; **não é o roteiro visível
+100.00 → 10.00 da Parte B**.
+
+Fixtures novas desta execução, com prefixo histórico `Validacao006` do teste
+reutilizado; preservadas no PostgreSQL local:
+
+| Tipo / descrição final | UUID | Valor / data / versão |
+| --- | --- | --- |
+| Despesa — `Validacao006 despesa 1798901929792 Android` | `98b6ac9d-9e45-4397-85d5-64f0f7b0b324` | 0.40 / 2026-11-15 / v3 |
+| Receita — `Validacao006 receita 1798901954749 Android` | `1a63cea9-403a-4468-b520-689017325ecc` | 0.40 / 2026-11-15 / v3 |
+
+ETags finais seguem o formato `"expense-<uuid>-v3-r1"` e
+`"income-<uuid>-v3-r1"`. Após os testes, conferência HTTP de todos os campos e
+ETags dos **16 registros anteriores** sem diferenças; contagens atuais
+**14 despesas e 4 receitas**, exatamente duas inclusões. Dezembro/2026 permaneceu
+100.40/36.10/64.30; novembro/2026 ficou **0.80/1.10/-0.30**, considerando todos
+os registros do banco. Snapshot local em
+`backend/target/maintenance4-before-api-restart.json`. Após reiniciar somente
+a API desta sessão, os **18 registros**, todos os campos e ETags permaneceram
+idênticos. Saúde UP, resumos de janeiro/2027, dezembro/2026 e novembro/2026
+idênticos aos anteriores. Flyway validou o schema V3 existente, sem nova
+migração. Essa leitura comprova persistência real após reinício da API;
+não comprova recarga visual dos dois clientes, que permanece pendente.
+
+### Encerramento e pendências
+
+**T14–T16 verificados; C4 e T11–T13 permanecem parciais/pendentes** pela
+parcela visual. Resumo do alcance atual:
+
+| Parcela | Resultado atual |
+| --- | --- |
+| Parte A — PostgreSQL isolado, 200.00/100.00 → 200.00/10.00 | Verificada, diferença exata 90.00 e conflito sem efeitos |
+| Cliente/widgets e build web | 197 testes / análise / formatação / build aprovados |
+| Android automatizado no emulador | Dois testes existentes aprovados com API/PostgreSQL reais |
+| Android visual: formulário/teclado/botões/mensagens/resumo | Não executado; captura falhou e recuperação foi interrompida |
+| Web visível desta retomada / intercâmbio 100.00 → 10.00 / recarga dos clientes | Não executados; host do navegador indisponível e controle visual interrompido |
+| Aparelho físico | Não conectado; não testado |
+| Preservação e persistência real | 16 anteriores inalterados; duas inclusões preservadas; 18 registros/ETags conferidos após reinício da API |
+
+Conferidos 103 links relativos, incluindo três âncoras de títulos, em sete
+documentos (README, guia frontend, validação 006 e quatro documentos 007).
+`git diff --check` passou; apenas avisos de conversão LF/CRLF na forma padrão
+do Git. Revisão final restringe mudanças ao teste Java e à documentação.
+Sem correção de produção, novas dependências, migração ou alteração de contrato;
+não há correção de produção a separar em commit próprio. Sem staging/commit/push.
+
+Encerrados somente temporários desta sessão: API original PID 24396 e API de
+reinício PID 24272; encaminhamento adb tcp:8080 criado na sessão; emulador
+iniciado pelo launcher PID 21604/qemu PID 3052; container postgres iniciado
+com `docker compose up -d --wait`, agora parado com `docker compose stop postgres`.
+Volume **fintrack_postgres_data** e as 18 linhas preservados. Não houve servidor
+web temporário nem acesso a sessões pessoais. Docker Desktop e daemon adb
+preexistentes foram mantidos. Logs, snapshots e artefatos continuam ignorados.
+
+Arquivos desta etapa: teste `backend/src/test/java/dev/fintrack/EntryEditingApiTests.java`,
+`README.md`, `frontend/README.md`, validação 006 e os quatro documentos deste
+recorte. Nenhuma captura nova foi produzida; imagens históricas mantidas.
+Pendentes retomada autorizada do controle visual, demonstração Android/web
+solicitada e aparelho físico. PD-002/PD-005 e aceite multiplataforma não encerrados.

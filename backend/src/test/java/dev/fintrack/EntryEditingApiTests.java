@@ -257,6 +257,58 @@ class EntryEditingApiTests {
     }
 
     @Test
+    void reducingExpenseByNinetyUpdatesExactMonthlyTotalsAndRejectsStaleVersion() throws Exception {
+        var income = input("incomes");
+        income.put("description", "Manutenção 007 receita fictícia");
+        income.put("amount", "200.00");
+        var createdIncome = send("POST", "/api/v1/incomes", mapper.writeValueAsString(income), Map.of());
+        assertThat(createdIncome.statusCode()).isEqualTo(201);
+        var expense = input("expenses");
+        expense.put("description", "Manutenção 007 despesa fictícia");
+        expense.put("amount", "100.00");
+        var createdExpense = send("POST", "/api/v1/expenses", mapper.writeValueAsString(expense), Map.of());
+        assertThat(createdExpense.statusCode()).isEqualTo(201);
+        String id = json(createdExpense).get("id").stringValue();
+        String path = "/api/v1/expenses/" + id;
+        String summaryPath = "/api/v1/financial-summary?year=2026&month=12";
+        var before = json(send("GET", summaryPath, null, Map.of()));
+        assertThat(before.get("incomeTotal").stringValue()).isEqualTo("200.00");
+        assertThat(before.get("expenseTotal").stringValue()).isEqualTo("100.00");
+        assertThat(before.get("balance").stringValue()).isEqualTo("100.00");
+        var current = send("GET", path, null, Map.of());
+        assertThat(current.statusCode()).isEqualTo(200);
+        String originalTag = tag(current);
+        expense.put("amount", "10.00");
+        var updated = send("PUT", path, mapper.writeValueAsString(expense), Map.of("If-Match", originalTag));
+        assertThat(updated.statusCode()).isEqualTo(200);
+        assertThat(json(updated).get("id").stringValue()).isEqualTo(id);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM expenses", Long.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM incomes", Long.class)).isEqualTo(1);
+        var after = json(send("GET", summaryPath, null, Map.of()));
+        assertThat(after.get("incomeTotal").stringValue()).isEqualTo("200.00");
+        assertThat(after.get("expenseTotal").stringValue()).isEqualTo("10.00");
+        assertThat(after.get("balance").stringValue()).isEqualTo("190.00");
+        assertThat(new BigDecimal(after.get("balance").stringValue())
+                .subtract(new BigDecimal(before.get("balance").stringValue())))
+                .isEqualByComparingTo("90.00");
+        // JDBC performs a new database read outside the JPA persistence context.
+        assertThat(jdbc.queryForObject("SELECT amount FROM expenses WHERE id = ?", BigDecimal.class, UUID.fromString(id)))
+                .isEqualByComparingTo("10.00");
+        assertThat(jdbc.queryForObject("SELECT version FROM expenses WHERE id = ?", Long.class, UUID.fromString(id)))
+                .isEqualTo(1);
+        var readBack = send("GET", path, null, Map.of());
+        assertThat(readBack.statusCode()).isEqualTo(200);
+        assertThat(json(readBack)).isEqualTo(json(updated));
+        assertThat(tag(readBack)).isNotEqualTo(originalTag);
+        expense.put("amount", "1.00");
+        problem(send("PUT", path, mapper.writeValueAsString(expense), Map.of("If-Match", originalTag)),
+                412, "VERSION_CONFLICT", path);
+        assertThat(json(send("GET", summaryPath, null, Map.of()))).isEqualTo(after);
+        assertThat(json(send("GET", path, null, Map.of()))).isEqualTo(json(readBack));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM expenses", Long.class)).isEqualTo(1);
+    }
+
+    @Test
     void changingValueAndMonthProducesPositiveZeroAndNegativeMonthlyResults() throws Exception {
         String expense = create("expenses"), income = create("incomes");
         assertBalance("2026", "12", "0.00");
