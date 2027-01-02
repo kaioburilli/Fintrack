@@ -1,11 +1,43 @@
 # FinTrack
 
-## Demonstração rápida no Windows
+[![CI — main](https://github.com/kaioburilli/Fintrack/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kaioburilli/Fintrack/actions/workflows/ci.yml?query=branch%3Amain)
 
-Cadastro e histórico de receitas recebidas e despesas em BRL, filtros
-inclusivos próprios e resumo financeiro mensal usam a mesma API. Ambiente local controlado
-de perfil único com dados fictícios. Identidade e isolamento de usuários
-continuam pendentes. O aceite Android é registrado separadamente.
+O FinTrack é uma aplicação de controle financeiro pessoal para registrar
+receitas recebidas e despesas, consultar o histórico e acompanhar o resultado
+de cada mês. A interface mobile e web usa **Flutter e Dart**, com API em
+**Java/Spring Boot** e persistência em **PostgreSQL**.
+
+## Funcionalidades disponíveis
+
+- **Receitas e despesas:** cadastro manual e histórico de lançamentos em reais.
+- **Filtros por período:** datas inicial e final inclusivas, com filtros próprios
+  nas abas Despesas e Receitas.
+- **Resumo financeiro mensal:** entradas, saídas e resultado (receitas menos
+  despesas), com seleção de mês e ano independente dos filtros das listas.
+- **Edição de lançamentos:** alteração explícita de descrição, categoria, valor
+  e data, com cancelamento e tratamento de conflitos entre clientes.
+
+O resultado mensal pode ser positivo, negativo ou zero; não representa saldo
+bancário. A demonstração é **local, de perfil único e com dados fictícios**,
+sem autenticação ou publicação para uso real. O aceite multiplataforma segue
+parcial: há testes integrados no emulador, mas a inspeção visual Android,
+o teclado virtual e a validação em aparelho físico ainda têm pendências.
+Consulte as [evidências 005](specs/005-receitas-e-resultado-mensal/validation.md)
+e [006](specs/006-edicao-lancamentos/validation.md) para o alcance de cada validação.
+
+## Aparência
+
+![FinTrack na web: resumo de dezembro de 2026 com entradas de R$ 100,00, saídas de R$ 35,90 e resultado positivo de R$ 64,10, acima da aba Receitas e dos filtros.](specs/005-receitas-e-resultado-mensal/evidence/web-01-confirmacao.jpg)
+
+*Captura da demonstração web do recorte 005, com dados fictícios, após confirmar
+uma receita. Evidência histórica do resumo financeiro; não representa o aceite
+visual Android nem a edição acrescentada no recorte 006.*
+
+Para experimentar, siga a [demonstração rápida no Windows](#demonstração-rápida-no-windows).
+O [guia Android local](frontend/README.md#android-debug-local) detalha a conexão
+do emulador ou aparelho à mesma API.
+
+## Demonstração rápida no Windows
 
 Com Git, JDK 21, Docker Desktop Linux com Compose, PowerShell 5.1 e Flutter
 stable 3.47.9 no PATH, prepare o arquivo local e execute na raiz:
@@ -68,12 +100,16 @@ disparo manual. Dois jobs Linux independentes executam Maven Wrapper verify
 com JDK 21 e PostgreSQL Testcontainers, e Flutter 3.47.9 com lock obrigatório,
 formatação, análise, testes e build web. Relatórios Surefire XML e Flutter
 JSON ficam disponíveis por sete dias quando gerados. Cada job tem 20 minutos.
-O primeiro disparo no GitHub permanece pendente. Consulte o
+O [run 52053646112](https://github.com/kaioburilli/Fintrack/actions/runs/52053646112)
+terminou com sucesso no commit `3257035d04072d86ed71c5b64d3f2f3a412f9b80`.
+Na consulta de 02/01/2027, a execução mais recente da branch `main`,
+[run 53197713902](https://github.com/kaioburilli/Fintrack/actions/runs/53197713902),
+também terminou com sucesso, no commit `14c5fa791b2301ea146de78fd7541de9ed6538d6`.
+Cada execução comprova somente o commit indicado, não alterações posteriores
+ou ainda locais. O badge no início acompanha dinamicamente o workflow da `main`.
+Consulte o
 [relatório de consolidação](specs/004-consolidacao-mvp/validation.md)
 para os resultados locais e o roteiro Android.
-
-Aplicação de controle de receitas e despesas pessoais para mobile e web,
-com Flutter, Java/Spring Boot e PostgreSQL.
 
 ## Estado atual
 
@@ -98,7 +134,7 @@ receitas, além do resumo financeiro mensal:
   contra respostas atrasadas.
 - PostgreSQL local executado pelo Docker Compose.
 
-O Flutter cadastra e lista despesas pela API; sua execução local está documentada em [frontend/README.md](frontend/README.md).
+O Flutter cadastra, lista e edita receitas e despesas pela API; sua execução local está documentada em [frontend/README.md](frontend/README.md).
 As abas Despesas e Receitas mantêm filtros e estados próprios. Uma única
 seção mensal apresenta entradas, saídas e resultado com indicação textual
 de positivo, negativo ou zero. Os filtros não alteram o mês do resumo.
@@ -121,7 +157,7 @@ A execução é local, de perfil único e somente com dados fictícios.
 - Evolução 006 aprovada: edição explícita de receitas e despesas com controle de versão.
 - Acesso pelas plataformas mobile e web.
 
-O FinTrack registra informações de despesas. Não realiza pagamentos,
+O FinTrack registra informações de receitas e despesas. Não realiza pagamentos,
 transferências ou movimentações financeiras.
 
 ## Stack
@@ -175,6 +211,7 @@ testes e revisão. Requisitos e decisões ficam no mesmo histórico do código.
 - [Especificação de despesas](specs/001-despesas/spec.md) e [OpenAPI](specs/001-despesas/contracts/openapi.yaml)
 - [Filtro por período](specs/002-filtro-periodo/spec.md), [OpenAPI 002](specs/002-filtro-periodo/contracts/openapi.yaml) e [ADR-0008](docs/adr/0008-filtro-periodo-no-get-de-despesas.md)
 - [Resumo mensal](specs/003-resumo-mensal/spec.md), [OpenAPI 003](specs/003-resumo-mensal/contracts/openapi.yaml) e [ADR-0009](docs/adr/0009-resumo-mensal-de-despesas.md)
+- [Manutenção em quatro entregas — apresentação, Flutter, Java e demonstração](specs/007-manutencao-e-demonstracao/spec.md)
 - [Instruções de desenvolvimento](AGENTS.md)
 
 ## Execução local
