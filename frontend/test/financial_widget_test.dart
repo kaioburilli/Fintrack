@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:fintrack/main.dart';
 import 'package:fintrack/features/expenses/expenses_api.dart';
+import 'package:fintrack/features/financial/monthly_financial_summary_section.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -52,6 +53,8 @@ void main() {
       expect(find.byKey(const ValueKey('summaryMonth')), findsOneWidget);
       expect(find.text('Novembro de 2026'), findsOneWidget);
       expect(find.text('Resultado positivo: R\$ 64,10'), findsOneWidget);
+      // Draft controls belong to the page and survive section rebuilds.
+      await editSummary(tester, 'Outubro', '2025');
       await tapAction(tester, find.text('Despesas'));
       expect(
         find.text('Período aplicado: 01/11/2026 a 30/11/2026'),
@@ -64,6 +67,31 @@ void main() {
       );
       expect(requests.where((r) => r.url.path.endsWith('/incomes')).length, 2);
       expect(requests.where((r) => r.url.path.endsWith('/expenses')).length, 2);
+      expect(find.byType(MonthlyFinancialSummarySection), findsOneWidget);
+      expect(find.text('Novembro de 2026'), findsOneWidget);
+      expect(
+        tester
+            .widget<TextFormField>(find.byKey(const ValueKey('summaryYear')))
+            .controller!
+            .text,
+        '2025',
+      );
+      expect(
+        tester
+            .widget<DropdownButtonFormField<int>>(
+              find.byKey(const ValueKey('summaryMonth')),
+            )
+            .initialValue,
+        10,
+      );
+      await tapAction(tester, find.byTooltip('Atualizar resumo'));
+      expect(
+        requests
+            .lastWhere((r) => r.url.path.endsWith('financial-summary'))
+            .url
+            .queryParameters,
+        {'year': '2026', 'month': '11'},
+      );
     },
   );
 

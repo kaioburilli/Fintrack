@@ -64,8 +64,84 @@ Sem commit ou push.
 
 ## Entrega 2 — Resumo Flutter (C2)
 
-Pendente. Registrar implementação, comandos, resultados de cliente/widgets
-e limitações após executar esta entrega.
+Data: 02/01/2027. Base `e0f621d1928c54b442d3bb2bbbae79090ca6e7d9`, branch
+`main`; status e diffs (working tree e índice) limpos antes das alterações.
+Lidos AGENTS.md, documentos 007, guia frontend, especificações 003/005/006,
+contrato financeiro 005 (incluindo referência de período ao 003), modelo
+FinancialSummary e testes relacionados.
+
+### Responsabilidades e preservação
+
+Extraída a apresentação de `_buildSummary` para
+[MonthlyFinancialSummarySection](../../frontend/lib/features/financial/monthly_financial_summary_section.dart),
+um StatelessWidget acima das duas abas. O nome distingue a seção do modelo
+[FinancialSummary](../../frontend/lib/features/expenses/financial_summary.dart),
+que permanece no local atual. A seção recebe estado/dados, chave de formulário,
+controller, validador e callbacks; compõe Card/Form, controles e mensagens.
+
+[ExpensesPage](../../frontend/lib/features/expenses/expenses_page.dart) mantém
+o estado das consultas, geração/mounted, mês editado, período aplicado,
+GlobalKey do formulário, controller de ano e seu dispose, validação, aplicação
+e recarga. Cadastro/edição de ambos os tipos continuam acionando a mesma
+recarga global. A seção não faz HTTP nem cria estado/controller duplicados.
+Modelo, precisão/formatadores, rótulos, chaves, semântica, Wrap, dimensões,
+estilos e navegação por teclado foram preservados.
+
+### Cliente e widgets — ambiente controlado
+
+Reaproveitada a suíte integral. Adaptado
+[financial_widget_test.dart](../../frontend/test/financial_widget_test.dart)
+para verificar seção única e campos mensais ainda não aplicados preservados
+durante reconstrução/troca de abas, com recarga usando o período aplicado.
+Mantidos testes da página, inclusive os de edição e períodos independentes
+em entry_editing_widget_test e summary_widget_test.
+
+Comandos na pasta `frontend`, usando o SDK existente. Os wrappers `.bat`
+de `dart format` e `flutter analyze` ficaram sem saída e foram interrompidos.
+A invocação direta Flutter inicialmente não abriu o lockfile do SDK devido
+às permissões do sandbox; executada com acesso autorizado ao cache:
+
+```powershell
+$dartSdk = 'C:\Users\Padre\develop\flutter\bin\cache\dart-sdk\bin\dart.exe'
+$flutterTool = 'C:\Users\Padre\develop\flutter\bin\cache\flutter_tools.snapshot'
+& $dartSdk format lib/features/expenses/expenses_page.dart lib/features/financial/monthly_financial_summary_section.dart test/financial_widget_test.dart
+& $dartSdk format --output=none --set-exit-if-changed lib test integration_test
+& $dartSdk $flutterTool analyze
+& $dartSdk $flutterTool test --concurrency=1
+& $dartSdk $flutterTool build web
+```
+
+Formatação: 23 arquivos, zero diferenças na conferência. Analyze: sem problemas
+(64,7 s). Suíte: **197 testes aprovados**, em 2 min 52 s, incluindo edição de
+ambos os tipos, períodos independentes, sinais/zero, totais longos, falhas,
+retry, A–B–A, descarte, layout estreito e teclado. Nenhuma colisão de cache
+durante a suíte sequencial. **Build web aprovado**, em 152,0 s, com saída em
+`frontend/build/web` (ignorada). Wasm dry run passou; houve aviso não impeditivo
+de família CupertinoIcons ausente, já registrado nas validações anteriores,
+e redução da fonte MaterialIcons por tree shaking.
+Processos Dart inspecionados: somente ferramentas do editor/daemon, sem
+servidor Flutter ativo; verificações executadas em sequência.
+
+Conferidos 21 links relativos no recorte 007. `git diff --check` passou;
+o widget novo também passou em `git -c core.autocrlf=false diff --no-index
+--check -- /dev/null frontend/lib/features/financial/monthly_financial_summary_section.dart`.
+Somente avisos de conversão LF/CRLF do Git. Revisão final confirmou sete
+arquivos desta etapa, sem alterações em contratos, modelo, dependências ou
+testes integrados reais. **C2 e T05–T07 verificados**.
+
+### Integração web e Android
+
+Não executadas nesta entrega de extração. Build web não equivale a integração
+com API real. Demonstração Android, inspeção visual/teclado virtual e aparelho
+físico continuam pendentes conforme o histórico 005/006 e a entrega 4.
+Entregas 3 e 4 permanecem abertas; não houve commit ou push.
+
+### Arquivos desta etapa
+
+- `frontend/lib/features/expenses/expenses_page.dart`.
+- `frontend/lib/features/financial/monthly_financial_summary_section.dart` (novo).
+- `frontend/test/financial_widget_test.dart`.
+- `specs/007-manutencao-e-demonstracao/spec.md`, `plan.md`, `tasks.md` e `validation.md`.
 
 ## Entrega 3 — Regras Java compartilhadas (C3)
 

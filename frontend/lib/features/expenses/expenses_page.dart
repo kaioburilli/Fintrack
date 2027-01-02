@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'expense.dart';
 import 'financial_summary.dart';
 import 'expenses_api.dart';
+import '../financial/monthly_financial_summary_section.dart';
 import '../incomes/income_panel.dart';
 import '../incomes/incomes_api.dart';
 
@@ -16,20 +17,6 @@ class ExpensesPage extends StatefulWidget {
 }
 
 class _ExpensesPageState extends State<ExpensesPage> {
-  static const _months = [
-    'Janeiro',
-    'Fevereiro',
-    'Março',
-    'Abril',
-    'Maio',
-    'Junho',
-    'Julho',
-    'Agosto',
-    'Setembro',
-    'Outubro',
-    'Novembro',
-    'Dezembro',
-  ];
   http.Client? _ownedClient;
   late final ExpensesApi _api;
   List<Expense>? _items;
@@ -144,143 +131,6 @@ class _ExpensesPageState extends State<ExpensesPage> {
     _loadSummary();
   }
 
-  Widget _buildSummary(BuildContext context) {
-    final theme = Theme.of(context);
-    final period = _summaryPeriod;
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Form(
-          key: _summaryForm,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Resumo financeiro mensal',
-                      style: theme.textTheme.titleMedium,
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: _loadSummary,
-                    tooltip: 'Atualizar resumo',
-                    icon: const Icon(Icons.refresh),
-                  ),
-                ],
-              ),
-              Text(
-                '${_months[period.month - 1]} de ${period.year.toString().padLeft(4, '0')}',
-                key: const ValueKey('summaryPeriod'),
-                style: theme.textTheme.bodyLarge,
-              ),
-              if (_summaryLoading)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 8),
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                      SizedBox(width: 12),
-                      Flexible(child: Text('Carregando resumo mensal…')),
-                    ],
-                  ),
-                )
-              else if (_summaryError != null) ...[
-                Text(
-                  _summaryError!,
-                  style: TextStyle(color: theme.colorScheme.error),
-                ),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton(
-                    key: const ValueKey('retrySummary'),
-                    onPressed: _loadSummary,
-                    child: const Text(
-                      'Tentar novamente',
-                      semanticsLabel: 'Tentar novamente o resumo mensal',
-                    ),
-                  ),
-                ),
-              ] else if (_summary != null) ...[
-                const Text('Entradas do mês'),
-                Text(
-                  FinancialSummary.display(_summary!.incomeTotal),
-                  key: const ValueKey('incomeTotal'),
-                ),
-                const Text('Saídas do mês'),
-                Text(
-                  _summary!.displayAmount,
-                  key: const ValueKey('summaryTotal'),
-                  semanticsLabel:
-                      'Total de despesas: ${_summary!.displayAmount}',
-                  style: theme.textTheme.headlineSmall,
-                ),
-                const Text('Resultado do mês'),
-                Text(
-                  '${_summary!.resultLabel}: ${FinancialSummary.display(_summary!.balance)}',
-                  key: const ValueKey('financialResult'),
-                  style: theme.textTheme.titleLarge,
-                ),
-              ],
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 12,
-                runSpacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  SizedBox(
-                    width: 150,
-                    child: DropdownButtonFormField<int>(
-                      key: const ValueKey('summaryMonth'),
-                      initialValue: _summaryMonth,
-                      isExpanded: true,
-                      decoration: const InputDecoration(labelText: 'Mês'),
-                      items: [
-                        for (var index = 0; index < _months.length; index++)
-                          DropdownMenuItem(
-                            value: index + 1,
-                            child: Text(_months[index]),
-                          ),
-                      ],
-                      onChanged: (value) {
-                        if (value != null) _summaryMonth = value;
-                      },
-                    ),
-                  ),
-                  SizedBox(
-                    width: 96,
-                    child: TextFormField(
-                      key: const ValueKey('summaryYear'),
-                      controller: _summaryYear,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Ano',
-                        hintText: 'AAAA',
-                        errorMaxLines: 3,
-                      ),
-                      validator: _validateSummaryYear,
-                      onFieldSubmitted: (_) => _applySummary(),
-                    ),
-                  ),
-                  FilledButton(
-                    onPressed: _applySummary,
-                    child: const Text('Consultar resumo'),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   String? _validateDate(String? value, String label) {
     if (value == null || value.isEmpty) return 'Informe a data $label.';
     try {
@@ -384,7 +234,19 @@ class _ExpensesPageState extends State<ExpensesPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _buildSummary(context),
+              MonthlyFinancialSummarySection(
+                period: _summaryPeriod,
+                selectedMonth: _summaryMonth,
+                yearController: _summaryYear,
+                formKey: _summaryForm,
+                summary: _summary,
+                loading: _summaryLoading,
+                error: _summaryError,
+                validateYear: _validateSummaryYear,
+                onMonthChanged: (value) => _summaryMonth = value,
+                onApply: _applySummary,
+                onRefresh: _loadSummary,
+              ),
               const SizedBox(height: 16),
               Row(
                 children: [

@@ -10,11 +10,11 @@ As próximas sessões devem atualizar estes mesmos arquivos.
 - [x] T03 Conferir ADRs 0008/0009 e CI por commit; incluir badge dinâmico.
 - [x] T04 Validar links/imagens e diff; registrar limites e inventário da etapa.
 
-## Entrega 2 — Resumo Flutter (C2) — pendente
+## Entrega 2 — Resumo Flutter (C2) — verificada
 
-- [ ] T05 Inspecionar código/testes e detalhar a extração no plano.
-- [ ] T06 Extrair resumo sem mudar comportamento; verificar análise e regressões.
-- [ ] T07 Registrar evidências de cliente/widgets e limitações desta entrega.
+- [x] T05 Inspecionar código/testes e detalhar a extração no plano.
+- [x] T06 Extrair resumo sem mudar comportamento; verificar análise e regressões.
+- [x] T07 Registrar evidências de cliente/widgets e limitações desta entrega.
 
 ## Entrega 3 — Regras Java compartilhadas (C3) — pendente
 

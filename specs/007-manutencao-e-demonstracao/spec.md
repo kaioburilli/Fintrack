@@ -1,8 +1,10 @@
 # 007 — Manutenção e demonstração
 
 Recorte de manutenção em quatro entregas solicitado em 02/01/2027.
-Nesta sessão, executar somente a entrega 1, documental. As próximas sessões
-devem atualizar este mesmo recorte com implementação, tarefas e evidências.
+A primeira sessão executou a entrega 1, documental. A segunda entrega foi
+autorizada em 02/01/2027 para extrair a apresentação do resumo Flutter.
+As sessões seguintes devem atualizar este mesmo recorte com implementação,
+tarefas e evidências, conforme a entrega solicitada.
 
 Referências: [PRD](../../docs/prd.md), [ADRs](../../docs/adr/README.md),
 [receitas e resultado mensal](../005-receitas-e-resultado-mensal/spec.md),
@@ -20,7 +22,7 @@ Referências: [PRD](../../docs/prd.md), [ADRs](../../docs/adr/README.md),
   workflow existente e sucesso da CI vinculados aos commits verificados,
   sem afirmar validação de alterações posteriores. Somente documentação e
   imagens pertinentes; links e `git diff --check` verificados, sem builds.
-- **C2 — Extração do resumo Flutter (pendente):** extrair a responsabilidade
+- **C2 — Extração do resumo Flutter (verificada na entrega 2):** extrair a responsabilidade
   do resumo mensal preservando apresentação e comportamento aprovados:
   seleção mensal, precisão monetária, estados independentes, atualização
   após cadastro/edição e proteção contra respostas atrasadas. Rastreabilidade:
