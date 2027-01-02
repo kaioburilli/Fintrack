@@ -13,7 +13,7 @@ Executar em quatro entregas, acompanhando [C1–C4](spec.md) e atualizando
    Reutilizar padrões existentes, sem redesenho ou mudança de contrato.
    Conferir formatação, análise e testes de cliente/widgets pertinentes,
    preservando cenários de precisão, período, falha, edição e concorrência.
-3. **Regras Java — pendente:** mapear duplicações e diferenças entre receitas
+3. **Regras Java — executado na entrega 3:** mapear duplicações e diferenças entre receitas
    e despesas; registrar a divisão proposta antes da implementação.
    Centralizar somente regras equivalentes. Verificar regressões com
    JDK 21 e Maven Wrapper `verify`, incluindo PostgreSQL isolado por
@@ -51,3 +51,39 @@ financial_api_test e entry_editing_widget_test, que já cobrem concorrência,
 descarte, precisão, teclado e recargas após edição. Executar formatação em
 lib/test/integration_test, analyze, testes com concurrency=1 e build web em
 sequência, sem servidor Flutter ativo na pasta.
+
+## Organização da entrega 3
+
+Inspeção inicial: working tree e índice limpos, base
+`a11470098cca5f7a28574e89b8261fc15a8e5b31`. Os parsers de ExpensePeriod e
+IncomePeriod são equivalentes, incluindo ausência do filtro, calendário,
+ASCII, extremos, futuro e ano/mês canônicos. ExpenseErrorHandler e
+ExpenseWebConfiguration já atendem todas as funcionalidades. DTOs de entrada,
+IncomeValidator e EntryVersion dependem de exceções nomeadas como despesas.
+
+Delimitação antes da implementação:
+
+- `dev.fintrack.validation`: FieldError, RequestValidationException (422) e
+  InvalidRequestException (400). Somente representação de violações e falhas
+  de entrada; sem categorias, regras de valor/data ou dependência de Spring MVC.
+- `dev.fintrack.periods`: DatePeriod substitui os dois records e centraliza
+  parse do intervalo opcional e de YearMonth. Preservar os algoritmos existentes
+  e limites inclusivos; não reutilizar a restrição de futuro do cadastro.
+- `dev.fintrack.web`: ApiProblem, ApiErrorHandler e ApiWebConfiguration, que
+  concentram envelope/tradução HTTP, CORS e interceptação comuns. Advice global
+  preservado, inclusive locking encapsulado, mídia, falhas de banco e instance.
+  Manter o bean de Clock e seu fuso; retirar dependência da configuração web
+  em ExpenseValidator, sem alterar a autoridade de hoje dos validadores.
+- `expenses` e `incomes`: manter DTOs, categorias, validadores, mensagens de
+  data específicas, serviços, entidades e repositórios. `entries` mantém
+  protocolo de edição; `financial` mantém agregação e cálculo. Atualizar somente
+  referências aos conceitos extraídos, sem hierarquia de lançamentos/utilitário
+  genérico. Ajuste local dentro das decisões aceitas, sem nova decisão de
+  persistência/contrato, migração ou dependência.
+
+Mover a matriz de datas/períodos para DatePeriodTests e preservar a garantia
+de rejeição antes da persistência nos dois serviços. Reutilizar as suítes HTTP,
+persistência e edição; acrescentar regressão do advice descoberto pelo Spring
+nas três funcionalidades, com mensagens, campos, mídia, no-store e conflitos.
+Executar JDK 21 + Maven Wrapper verify com PostgreSQL 18 Testcontainers isolado,
+conferir contratos/diffs/links e registrar resultados reais nesta entrega.

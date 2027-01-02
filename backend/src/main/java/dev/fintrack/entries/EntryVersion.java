@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
-import dev.fintrack.expenses.InvalidExpenseRequestException;
+import dev.fintrack.validation.InvalidRequestException;
 
 public final class EntryVersion {
     private static final Pattern ID = Pattern.compile("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}");
@@ -14,15 +14,15 @@ public final class EntryVersion {
     }
 
     public static UUID id(String value) {
-        if (value == null || !ID.matcher(value).matches()) throw new InvalidExpenseRequestException();
+        if (value == null || !ID.matcher(value).matches()) throw new InvalidRequestException();
         return UUID.fromString(value);
     }
 
     public static String header(List<String> values) {
         if (values.isEmpty()) return null;
-        if (values.size() != 1) throw new InvalidExpenseRequestException();
+        if (values.size() != 1) throw new InvalidRequestException();
         String tag = values.getFirst().replaceAll("^[ \\t]+|[ \\t]+$", "");
-        if (!TAG.matcher(tag).matches()) throw new InvalidExpenseRequestException();
+        if (!TAG.matcher(tag).matches()) throw new InvalidRequestException();
         return tag;
     }
 

@@ -16,11 +16,11 @@ As próximas sessões devem atualizar estes mesmos arquivos.
 - [x] T06 Extrair resumo sem mudar comportamento; verificar análise e regressões.
 - [x] T07 Registrar evidências de cliente/widgets e limitações desta entrega.
 
-## Entrega 3 — Regras Java compartilhadas (C3) — pendente
+## Entrega 3 — Regras Java compartilhadas (C3) — verificada
 
-- [ ] T08 Mapear regras comuns e diferenças; detalhar organização no plano.
-- [ ] T09 Organizar regras e verificar contratos/regressões com Maven e Testcontainers.
-- [ ] T10 Registrar resultados e limitações desta entrega.
+- [x] T08 Mapear regras comuns e diferenças; detalhar organização no plano.
+- [x] T09 Organizar regras e verificar contratos/regressões com Maven e Testcontainers.
+- [x] T10 Registrar resultados e limitações desta entrega.
 
 ## Entrega 4 — Demonstração Android/web (C4) — pendente
 

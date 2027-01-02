@@ -1,5 +1,7 @@
 package dev.fintrack.expenses;
 
+import dev.fintrack.periods.DatePeriod;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.YearMonth;
@@ -59,7 +61,7 @@ public class ExpenseService {
 
     @Transactional(readOnly = true)
     public ExpenseListResponse list(String startDate, String endDate) {
-        var period = ExpensePeriod.parse(startDate, endDate);
+        var period = DatePeriod.parse(startDate, endDate);
         var expenses = period == null ? repository.findAllByOrderByExpenseDateDescIdAsc()
                 : repository.findAllByExpenseDateBetweenOrderByExpenseDateDescIdAsc(period.startDate(), period.endDate());
         return new ExpenseListResponse(expenses.stream()

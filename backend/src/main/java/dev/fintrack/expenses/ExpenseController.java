@@ -1,5 +1,7 @@
 package dev.fintrack.expenses;
 
+import dev.fintrack.periods.DatePeriod;
+
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -54,7 +56,7 @@ public class ExpenseController {
 
     @GetMapping(value = "/summary", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ExpenseSummaryResponse> summary(@RequestParam String year, @RequestParam String month) {
-        var period = ExpensePeriod.parseMonth(year, month);
+        var period = DatePeriod.parseMonth(year, month);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.summary(period));
     }
 }

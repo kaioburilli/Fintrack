@@ -1,5 +1,6 @@
 package dev.fintrack.incomes;
 
+import dev.fintrack.periods.DatePeriod;
 
 import org.springframework.stereotype.Service;
 import java.util.UUID;
@@ -56,11 +57,11 @@ public class IncomeService {
 
     @Transactional(readOnly = true)
     public IncomeListResponse list(String startDate, String endDate) {
-        return list(IncomePeriod.parse(startDate, endDate));
+        return list(DatePeriod.parse(startDate, endDate));
     }
 
     @Transactional(readOnly = true)
-    public IncomeListResponse list(IncomePeriod period) {
+    public IncomeListResponse list(DatePeriod period) {
         var incomes = period == null ? repository.findAllByOrderByReceivedDateDescIdAsc()
                 : repository.findAllByReceivedDateBetweenOrderByReceivedDateDescIdAsc(period.startDate(), period.endDate());
         return new IncomeListResponse(incomes.stream()

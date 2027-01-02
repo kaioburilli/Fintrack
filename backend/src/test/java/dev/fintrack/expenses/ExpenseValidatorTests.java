@@ -1,5 +1,8 @@
 package dev.fintrack.expenses;
 
+import dev.fintrack.validation.RequestValidationException;
+import dev.fintrack.validation.FieldError;
+
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -32,7 +35,7 @@ class ExpenseValidatorTests {
         var expense = validator.validate(request(edges + "Café  da\u00A0manhã" + edges, "35.90", "2026-12-19"));
         assertThat(expense.description()).isEqualTo("Café  da\u00A0manhã");
         assertThatThrownBy(() -> validator.validate(request(edges, "1", "2026-12-19")))
-                .isInstanceOf(ExpenseValidationException.class);
+                .isInstanceOf(RequestValidationException.class);
         // U+001C and U+FEFF are not in the approved trim set.
         assertThat(validator.validate(request("\u001CA\uFEFF", "1", "2026-12-19")).description())
                 .isEqualTo("\u001CA\uFEFF");
@@ -132,9 +135,9 @@ class ExpenseValidatorTests {
     void aggregatesDomainErrorsWithoutCallingTheRepository() {
         ExpenseRepository repository = mock(ExpenseRepository.class);
         ExpenseService service = new ExpenseService(repository, validator, org.mockito.Mockito.mock(jakarta.persistence.EntityManager.class));
-        var failure = assertThrows(ExpenseValidationException.class,
+        var failure = assertThrows(RequestValidationException.class,
                 () -> service.create(new CreateExpenseRequest(" ", "INVALID", "1.230", "2026-12-20")));
-        assertThat(failure.getErrors()).extracting(ExpenseFieldError::field)
+        assertThat(failure.getErrors()).extracting(FieldError::field)
                 .containsExactly("description", "category", "amount", "expenseDate");
         verifyNoInteractions(repository);
     }
@@ -144,11 +147,21 @@ class ExpenseValidatorTests {
     }
 
     private void assertError(CreateExpenseRequest request, String field, String code) {
-        var failure = assertThrows(ExpenseValidationException.class, () -> validator.validate(request));
+        var failure = assertThrows(RequestValidationException.class, () -> validator.validate(request));
         assertThat(failure.getErrors()).singleElement().satisfies(error -> {
             assertThat(error.field()).isEqualTo(field);
             assertThat(error.code()).isEqualTo(code);
-            assertThat(error.message()).isNotBlank();
+            assertThat(error.message()).isEqualTo(switch (code) {
+                case "DESCRIPTION_INVALID_CHARACTERS" -> "A descrição não pode conter o caractere U+0000.";
+                case "DESCRIPTION_REQUIRED" -> "Informe uma descrição com pelo menos um caractere após remover os espaços externos.";
+                case "DESCRIPTION_TOO_LONG" -> "A descrição deve ter no máximo 120 caracteres após remover os espaços externos.";
+                case "INVALID_CATEGORY" -> "Selecione uma das categorias disponíveis.";
+                case "INVALID_AMOUNT_FORMAT" -> "Informe um valor decimal sem sinal e com no máximo duas casas.";
+                case "AMOUNT_OUT_OF_RANGE" -> "O valor deve estar entre 0.01 e 999999999.99 BRL.";
+                case "INVALID_DATE" -> "Informe uma data válida no formato YYYY-MM-DD, com ano entre 0001 e 9999.";
+                case "FUTURE_DATE" -> "A data da despesa não pode ser posterior ao dia atual em America/Sao_Paulo.";
+                default -> throw new AssertionError("Unexpected field error code: " + code);
+            });
         });
     }
 }

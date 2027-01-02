@@ -3,6 +3,8 @@
 Recorte de manutenção em quatro entregas solicitado em 02/01/2027.
 A primeira sessão executou a entrega 1, documental. A segunda entrega foi
 autorizada em 02/01/2027 para extrair a apresentação do resumo Flutter.
+A terceira entrega foi autorizada em 02/01/2027 para organizar conceitos
+Java compartilhados, como refatoração interna com contratos preservados.
 As sessões seguintes devem atualizar este mesmo recorte com implementação,
 tarefas e evidências, conforme a entrega solicitada.
 
@@ -27,7 +29,7 @@ Referências: [PRD](../../docs/prd.md), [ADRs](../../docs/adr/README.md),
   seleção mensal, precisão monetária, estados independentes, atualização
   após cadastro/edição e proteção contra respostas atrasadas. Rastreabilidade:
   RF-008/RF-010, RN-009/RN-012 e critérios pertinentes de 005/006.
-- **C3 — Regras Java compartilhadas (pendente):** organizar regras comuns
+- **C3 — Regras Java compartilhadas (verificada na entrega 3):** organizar regras comuns
   de receitas e despesas preservando particularidades de cada tipo,
   contratos HTTP, validações, valores exatos e controle de edição.
   Rastreabilidade: RN-001–003/006–008/010–012 e contratos 001–006.

@@ -1,7 +1,7 @@
 package dev.fintrack.incomes;
 
-import dev.fintrack.expenses.ExpenseValidationException;
-import dev.fintrack.expenses.ExpenseFieldError;
+import dev.fintrack.validation.RequestValidationException;
+import dev.fintrack.validation.FieldError;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -33,16 +33,16 @@ class IncomeValidator {
 
     ValidatedIncome validate(CreateIncomeRequest request) {
         LocalDate today = LocalDate.now(clock.withZone(REFERENCE_ZONE));
-        List<ExpenseFieldError> errors = new ArrayList<>();
+        List<FieldError> errors = new ArrayList<>();
         String description = EDGE_WHITESPACE.matcher(request.description()).replaceAll("");
         if (description.indexOf('\0') >= 0) {
-            errors.add(new ExpenseFieldError("description", "DESCRIPTION_INVALID_CHARACTERS",
+            errors.add(new FieldError("description", "DESCRIPTION_INVALID_CHARACTERS",
                     "A descrição não pode conter o caractere U+0000."));
         } else if (description.isEmpty()) {
-            errors.add(new ExpenseFieldError("description", "DESCRIPTION_REQUIRED",
+            errors.add(new FieldError("description", "DESCRIPTION_REQUIRED",
                     "Informe uma descrição com pelo menos um caractere após remover os espaços externos."));
         } else if (description.codePointCount(0, description.length()) > 120) {
-            errors.add(new ExpenseFieldError("description", "DESCRIPTION_TOO_LONG",
+            errors.add(new FieldError("description", "DESCRIPTION_TOO_LONG",
                     "A descrição deve ter no máximo 120 caracteres após remover os espaços externos."));
         }
 
@@ -50,21 +50,21 @@ class IncomeValidator {
         try {
             category = IncomeCategory.valueOf(request.category());
         } catch (IllegalArgumentException exception) {
-            errors.add(new ExpenseFieldError("category", "INVALID_CATEGORY",
+            errors.add(new FieldError("category", "INVALID_CATEGORY",
                     "Selecione uma das categorias disponíveis."));
         }
 
         BigDecimal amount = validateAmount(request.amount(), errors);
         LocalDate receivedDate = validateDate(request.receivedDate(), today, errors);
         if (!errors.isEmpty()) {
-            throw new ExpenseValidationException(errors);
+            throw new RequestValidationException(errors);
         }
         return new ValidatedIncome(description, category, amount, receivedDate);
     }
 
-    private BigDecimal validateAmount(String text, List<ExpenseFieldError> errors) {
+    private BigDecimal validateAmount(String text, List<FieldError> errors) {
         if (!AMOUNT_FORMAT.matcher(text).matches()) {
-            errors.add(new ExpenseFieldError("amount", "INVALID_AMOUNT_FORMAT",
+            errors.add(new FieldError("amount", "INVALID_AMOUNT_FORMAT",
                     "Informe um valor decimal sem sinal e com no máximo duas casas."));
             return null;
         }
@@ -72,14 +72,14 @@ class IncomeValidator {
         // Reject oversized integers before constructing an unbounded BigDecimal.
         BigDecimal amount = integerLength > 9 ? null : new BigDecimal(text);
         if (amount == null || amount.signum() <= 0 || amount.compareTo(MAX_AMOUNT) > 0) {
-            errors.add(new ExpenseFieldError("amount", "AMOUNT_OUT_OF_RANGE",
+            errors.add(new FieldError("amount", "AMOUNT_OUT_OF_RANGE",
                     "O valor deve estar entre 0.01 e 999999999.99 BRL."));
             return null;
         }
         return amount.setScale(2, RoundingMode.UNNECESSARY);
     }
 
-    private LocalDate validateDate(String text, LocalDate today, List<ExpenseFieldError> errors) {
+    private LocalDate validateDate(String text, LocalDate today, List<FieldError> errors) {
         LocalDate date = null;
         if (DATE_FORMAT.matcher(text).matches()) {
             try {
@@ -89,12 +89,12 @@ class IncomeValidator {
             }
         }
         if (date == null || date.getYear() < 1) {
-            errors.add(new ExpenseFieldError("receivedDate", "INVALID_DATE",
+            errors.add(new FieldError("receivedDate", "INVALID_DATE",
                     "Informe uma data válida no formato YYYY-MM-DD, com ano entre 0001 e 9999."));
             return null;
         }
         if (date.isAfter(today)) {
-            errors.add(new ExpenseFieldError("receivedDate", "FUTURE_DATE",
+            errors.add(new FieldError("receivedDate", "FUTURE_DATE",
                     "A data de recebimento não pode ser posterior ao dia atual em America/Sao_Paulo."));
         }
         return date;

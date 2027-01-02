@@ -145,8 +145,155 @@ Entregas 3 e 4 permanecem abertas; não houve commit ou push.
 
 ## Entrega 3 — Regras Java compartilhadas (C3)
 
-Pendente. Registrar organização adotada, regressões de contratos e resultado
-do Maven com PostgreSQL isolado após executar esta entrega.
+Data: 02/01/2027. Base `a11470098cca5f7a28574e89b8261fc15a8e5b31`, branch
+`main`; `git status --short`, `git diff` e `git diff --cached` limpos antes
+das alterações. Preservadas as entregas anteriores. Lidos AGENTS.md, PRD,
+recorte 007, ADRs aceitos 0005–0011, contratos HTTP 001/002/003/005/006,
+implementações e testes relacionados. Organização detalhada no [plano](plan.md).
+
+### Limites dos pacotes e dependências removidas
+
+- `dev.fintrack.validation`: [FieldError](../../backend/src/main/java/dev/fintrack/validation/FieldError.java),
+  [RequestValidationException](../../backend/src/main/java/dev/fintrack/validation/RequestValidationException.java)
+  e [InvalidRequestException](../../backend/src/main/java/dev/fintrack/validation/InvalidRequestException.java).
+  Representam violações de campo e falhas de entrada, sem conhecer categorias,
+  regras de domínio, Spring MVC ou persistência. Listas continuam copiadas para
+  impedir mutação. IncomeValidator, DTOs de receitas e EntryVersion deixam de
+  importar tipos de `expenses`; os validadores de ambos os tipos usam as mesmas
+  representações neutras. Distinção entre estrutura (400) e conteúdo (422) mantida.
+- `dev.fintrack.periods`: [DatePeriod](../../backend/src/main/java/dev/fintrack/periods/DatePeriod.java)
+  substitui ExpensePeriod/IncomePeriod. Centraliza exatamente seus algoritmos
+  equivalentes: intervalo opcional (ambos ausentes retorna null), datas ASCII
+  estritas, calendário, ano 0001–9999, início <= fim, futuro permitido e parse
+  canônico de year/month para YearMonth. Serviços usam os mesmos predicados
+  inclusivos; resumos continuam derivando primeiro/último dia por YearMonth.
+  FinancialSummaryController deixa de depender de `incomes`. Sem utilitário
+  genérico, hierarquia de lançamentos ou regra de cadastro no parser de consulta.
+- `dev.fintrack.web`: [ApiProblem](../../backend/src/main/java/dev/fintrack/web/ApiProblem.java),
+  [ApiErrorHandler](../../backend/src/main/java/dev/fintrack/web/ApiErrorHandler.java)
+  e [ApiWebConfiguration](../../backend/src/main/java/dev/fintrack/web/ApiWebConfiguration.java).
+  Envelope Problem Details, tradução de exceções, negociação, CORS e validação
+  estrutural das rotas já eram compartilhados. Advice permanece global, sem
+  restrição de pacote/controlador. Mantidos status/URN/códigos/títulos/detalhes,
+  fields/instance, errors, no-store e classificação de falhas SQL/locking,
+  incluindo causas encapsuladas. Mantido até o fallback histórico de instance
+  para WebRequest não servlet. Clock recebe nome neutro `referenceClock`, mesmo
+  tipo e fuso America/Sao_Paulo, sem depender de ExpenseValidator.
+
+`expenses` e `incomes` mantêm categorias, DTOs, regras dos validadores,
+expenseDate/receivedDate e mensagens de futuro específicas, entidades,
+repositórios e serviços. Não se extraiu uma entidade/serviço/validador genérico.
+`entries` mantém ETag/If-Match e edição; `financial` mantém SQL de snapshot único,
+BigDecimal, subtração e serialização. Não houve alteração de rotas, parâmetros,
+campos JSON, regras monetárias, schema, migrações, dependências ou configuração
+de banco. Ajuste local de implementação dentro dos ADRs aceitos, sem nova
+decisão arquitetural ou alteração de requisitos.
+
+Comparação dos oito corpos originais extraídos (incluindo ambos os períodos)
+com seus destinos confirmou equivalência após apenas renomeação, imports,
+visibilidade pública do período e substituição do acesso ao fuso pelo mesmo
+ZoneId literal. Busca de referências antigas no código de produção sem resultados.
+
+### Regressões Java/HTTP
+
+Matriz lexical/calendário original preservada em
+[DatePeriodTests](../../backend/src/test/java/dev/fintrack/periods/DatePeriodTests.java):
+pares incompletos/invertidos, datas impossíveis, espaços, Unicode, timestamps,
+extremos, dia único, bissexto, futuro, anos/mês inválidos e limites mensais.
+ExpensePeriodTests e IncomePeriodTests verificam rejeição no serviço antes do
+repositório. Testes dos validadores adaptados aos nomes neutros agora comparam
+as mensagens completas dos oito códigos de campo em cada domínio.
+
+[ApiErrorHandlerWebTests](../../backend/src/test/java/dev/fintrack/web/ApiErrorHandlerWebTests.java)
+usa os três controllers reais em WebMvcTest, sem importar explicitamente o
+advice. Exercita descoberta pelo Spring, 400/422, nomes de campos específicos,
+mensagens completas, sete propriedades do envelope, mídia, no-store e instance;
+500/503 nas seis rotas de leitura (coleções, indivíduos e ambos os resumos);
+404/428/412 e locking JPA/Spring encapsulado nos dois tipos. A suíte existente
+verifica mídia 406/415, precedências, corpo/query/headers, CORS, persistência,
+precisão, snapshot, ETag/If-Match, no-op, A–B–A, concorrência e rollback no commit.
+
+Ambiente: Windows/PowerShell, Temurin JDK/Javac 21.0.13.1, Maven Wrapper 3.3.4
+com Maven 3.10.2, Docker Engine 29.10.2, imagem `postgres:18` (servidor 18.7).
+Docker Desktop estava parado; iniciado pelo executável instalado no perfil.
+Acesso autorizado fora do sandbox aos caches Maven e ao Docker.
+
+Comandos em `backend`:
+
+```powershell
+$env:JAVA_HOME = 'C:\Program Files\Eclipse Adoptium\jdk-21.0.13.10002-hotspot'
+$env:Path = "$env:JAVA_HOME\bin;$env:Path"
+java -version
+javac -version
+.\mvnw.cmd clean verify
+.\mvnw.cmd verify
+```
+
+Primeira tentativa: `clean verify` falhou no clean ao remover a pasta gerada
+`target/classes/db/migration`, antes de executar testes. Conferido que os
+`.class` antigos haviam sido removidos, inclusive os tipos extraídos. `verify`
+recompilou os 34 fontes de produção e 20 fontes de teste. PostgreSQL criado
+exclusivamente por Testcontainers/ServiceConnection, com banco `test` e portas
+aleatórias; `.env` e banco de desenvolvimento não foram utilizados.
+
+**Maven Wrapper verify: BUILD SUCCESS, saída 0, 410 testes, zero falhas,
+erros ou ignorados, em 2 min 24 s**, concluído em 02/01/2027 às 11:34:07 -03:00.
+Os 17 relatórios XML Surefire confirmam a soma:
+
+| Cobertura | Testes aprovados |
+| --- | ---: |
+| ExpenseValidatorTests / IncomeValidatorTests | 75 + 75 |
+| DatePeriodTests / ExpensePeriodTests / IncomePeriodTests | 55 + 5 + 5 |
+| ApiErrorHandlerWebTests | 13 |
+| ExpenseApiTests / IncomeApiTests / FinancialApiTests | 74 + 64 + 5 |
+| EntryEditingApiTests | 23 |
+| ExpenseSummaryWebTests / FinancialWebTests / ExpenseFailureTests | 5 + 4 + 3 |
+| Persistência (três suítes) / saúde da aplicação | 3 + 1 |
+
+Artefatos locais ignorados em `backend/target`: `maintenance-clean.log`,
+`maintenance-verify.log`, `surefire-reports/` e JAR recompacotado. Avisos não
+impeditivos: metadados dos feeds Flyway/MavenFeed com HTTP 401 e agente dinâmico
+Mockito/Byte Buddy no JDK. Nenhuma mudança de dependência para contorná-los.
+Inspeção do JAR confirmou os tipos neutros e ausência dos tipos antigos
+extraídos, sem classes residuais após o clean parcial. Ao final, `docker ps`
+não mostrou containers em execução; os containers de teste foram encerrados.
+
+Conferidos **31 links relativos nos quatro documentos** do recorte 007.
+`git diff --check` passou; os dez arquivos novos também foram conferidos com
+`git -c core.autocrlf=false diff --no-index --check -- /dev/null <arquivo>`,
+sem saída de erro de whitespace (no-index pode retornar 1 por haver diferenças).
+Somente avisos de conversão LF/CRLF do Git na conferência padrão.
+Revisão de status/diffs confirmou ausência de mudanças em contratos HTTP,
+resources/migrações, pom.xml e frontend; índice continua vazio.
+**C3 e T08–T10 verificados**.
+
+### Arquivos desta etapa
+
+35 caminhos afetados, incluindo oito exclusões substituídas pelos tipos neutros:
+
+- `backend/src/main/java/dev/fintrack/entries/EntryVersion.java`.
+- Em `backend/src/main/java/dev/fintrack/expenses/`: CreateExpenseRequest,
+  ExpenseController, ExpenseService e ExpenseValidator atualizados; ExpenseFieldError,
+  ExpenseValidationException, InvalidExpenseRequestException, ExpensePeriod,
+  ExpenseProblem, ExpenseErrorHandler e ExpenseWebConfiguration removidos/movidos.
+- Em `backend/src/main/java/dev/fintrack/incomes/`: CreateIncomeRequest,
+  IncomeController, IncomeService e IncomeValidator atualizados; IncomePeriod removido.
+- `backend/src/main/java/dev/fintrack/financial/FinancialSummaryController.java`.
+- Novos pacotes Java `periods` (DatePeriod), `validation` (FieldError,
+  RequestValidationException, InvalidRequestException) e `web` (ApiProblem,
+  ApiErrorHandler, ApiWebConfiguration).
+- Em `backend/src/test/java/dev/fintrack/`: expenses/ExpensePeriodTests,
+  expenses/ExpenseValidatorTests e incomes/IncomeValidatorTests adaptados;
+  incomes/IncomePeriodTests, periods/DatePeriodTests e web/ApiErrorHandlerWebTests novos.
+- Neste recorte: `spec.md`, `plan.md`, `tasks.md` e `validation.md`.
+
+### Limites desta entrega
+
+Widgets Flutter, integração web em navegador e Android não executados nesta
+refatoração Java. Testes HTTP com servidor real/Testcontainers estão separados
+da demonstração multiplataforma. Evidências anteriores mantidas; entrega 4 e
+suas pendências de layout/teclado/dispositivo permanecem abertas.
+Sem commit ou push; comandos de staging fornecidos ao final da sessão.
 
 ## Entrega 4 — Demonstração Android/web (C4)
 

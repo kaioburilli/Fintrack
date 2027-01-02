@@ -1,4 +1,9 @@
-package dev.fintrack.expenses;
+package dev.fintrack.web;
+
+import dev.fintrack.validation.InvalidRequestException;
+import dev.fintrack.validation.RequestValidationException;
+
+import dev.fintrack.validation.FieldError;
 
 import java.sql.SQLException;
 import java.util.List;
@@ -21,7 +26,7 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 @RestControllerAdvice
-public class ExpenseErrorHandler extends ResponseEntityExceptionHandler {
+public class ApiErrorHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(EntryEditException.class)
     ResponseEntity<Object> editFailure(EntryEditException exception, WebRequest request) {
         return editProblem(exception.status(), request);
@@ -39,13 +44,13 @@ public class ExpenseErrorHandler extends ResponseEntityExceptionHandler {
         };
     }
 
-    @ExceptionHandler(InvalidExpenseRequestException.class)
+    @ExceptionHandler(InvalidRequestException.class)
     ResponseEntity<Object> invalidRequest(WebRequest request) {
         return requestProblem(400, request);
     }
 
-    @ExceptionHandler(ExpenseValidationException.class)
-    ResponseEntity<Object> invalidData(ExpenseValidationException exception, WebRequest request) {
+    @ExceptionHandler(RequestValidationException.class)
+    ResponseEntity<Object> invalidData(RequestValidationException exception, WebRequest request) {
         return problem(422, "validation-error", "VALIDATION_ERROR", "Dados inválidos",
                 "Corrija os campos indicados e tente novamente.", exception.getErrors(), request);
     }
@@ -105,10 +110,10 @@ public class ExpenseErrorHandler extends ResponseEntityExceptionHandler {
     }
 
     private ResponseEntity<Object> problem(int status, String type, String code, String title,
-            String detail, List<ExpenseFieldError> errors, WebRequest request) {
+            String detail, List<FieldError> errors, WebRequest request) {
         String instance = request instanceof ServletWebRequest servletRequest
                 ? servletRequest.getRequest().getServletPath() : "/api/v1/expenses";
-        ExpenseProblem body = new ExpenseProblem("urn:fintrack:problem:" + type, title, status,
+        ApiProblem body = new ApiProblem("urn:fintrack:problem:" + type, title, status,
                 detail, instance, code, errors);
         return ResponseEntity.status(status).contentType(MediaType.APPLICATION_PROBLEM_JSON)
                 .cacheControl(CacheControl.noStore()).body(body);

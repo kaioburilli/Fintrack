@@ -1,5 +1,6 @@
 package dev.fintrack.incomes;
 
+import dev.fintrack.periods.DatePeriod;
 
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -50,7 +51,7 @@ public class IncomeController {
     public ResponseEntity<IncomeListResponse> list(
             @RequestParam(required = false) String startDate,
             @RequestParam(required = false) String endDate) {
-        var period = IncomePeriod.parse(startDate, endDate);
+        var period = DatePeriod.parse(startDate, endDate);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.list(period));
     }
 }

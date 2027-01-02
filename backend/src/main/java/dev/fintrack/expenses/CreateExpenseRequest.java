@@ -1,5 +1,7 @@
 package dev.fintrack.expenses;
 
+import dev.fintrack.validation.InvalidRequestException;
+
 import java.util.Set;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
@@ -10,7 +12,7 @@ public record CreateExpenseRequest(String description, String category, String a
 
     public CreateExpenseRequest {
         if (description == null || category == null || amount == null || expenseDate == null) {
-            throw new InvalidExpenseRequestException();
+            throw new InvalidRequestException();
         }
     }
 
@@ -20,7 +22,7 @@ public record CreateExpenseRequest(String description, String category, String a
     public static CreateExpenseRequest fromJson(JsonNode json) {
         if (json == null || !json.isObject() || json.size() != FIELDS.size()
                 || FIELDS.stream().anyMatch(field -> !json.path(field).isString())) {
-            throw new InvalidExpenseRequestException();
+            throw new InvalidRequestException();
         }
         return new CreateExpenseRequest(json.get("description").stringValue(),
                 json.get("category").stringValue(), json.get("amount").stringValue(),

@@ -1,6 +1,9 @@
-package dev.fintrack.expenses;
+package dev.fintrack.web;
+
+import dev.fintrack.validation.InvalidRequestException;
 
 import java.time.Clock;
+import java.time.ZoneId;
 import java.util.Collections;
 import dev.fintrack.entries.EntryVersion;
 
@@ -15,10 +18,10 @@ import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 @Configuration(proxyBeanMethods = false)
-class ExpenseWebConfiguration implements WebMvcConfigurer {
+class ApiWebConfiguration implements WebMvcConfigurer {
     @Bean
-    Clock expenseClock() {
-        return Clock.system(ExpenseValidator.REFERENCE_ZONE);
+    Clock referenceClock() {
+        return Clock.system(ZoneId.of("America/Sao_Paulo"));
     }
 
     @Override
@@ -66,7 +69,7 @@ class ExpenseWebConfiguration implements WebMvcConfigurer {
                 if (individual) {
                     EntryVersion.id(request.getServletPath().substring(request.getServletPath().lastIndexOf('/') + 1));
                     if (request.getQueryString() != null && !request.getQueryString().isEmpty()) {
-                        throw new InvalidExpenseRequestException();
+                        throw new InvalidRequestException();
                     }
                     if ("PUT".equals(request.getMethod())) {
                         EntryVersion.header(Collections.list(request.getHeaders("If-Match")));
@@ -78,11 +81,11 @@ class ExpenseWebConfiguration implements WebMvcConfigurer {
                             || !parameters.containsKey(summary ? "year" : "startDate")
                             || !parameters.containsKey(summary ? "month" : "endDate")
                             || parameters.values().stream().anyMatch(values -> values.length != 1)) {
-                        throw new InvalidExpenseRequestException();
+                        throw new InvalidRequestException();
                     }
                 }
                 if ("GET".equals(request.getMethod()) && request.getInputStream().read() != -1) {
-                    throw new InvalidExpenseRequestException();
+                    throw new InvalidRequestException();
                 }
                 return true;
             }

@@ -1,6 +1,6 @@
 package dev.fintrack.financial;
 
-import dev.fintrack.incomes.IncomePeriod;
+import dev.fintrack.periods.DatePeriod;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -18,7 +18,7 @@ public class FinancialSummaryController {
 
     @GetMapping(value = "/api/v1/financial-summary", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<FinancialSummaryResponse> summary(@RequestParam String year, @RequestParam String month) {
-        var period = IncomePeriod.parseMonth(year, month);
+        var period = DatePeriod.parseMonth(year, month);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.summary(period));
     }
 }

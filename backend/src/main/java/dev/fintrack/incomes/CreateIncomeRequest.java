@@ -1,6 +1,6 @@
 package dev.fintrack.incomes;
 
-import dev.fintrack.expenses.InvalidExpenseRequestException;
+import dev.fintrack.validation.InvalidRequestException;
 
 import java.util.Set;
 
@@ -12,7 +12,7 @@ public record CreateIncomeRequest(String description, String category, String am
 
     public CreateIncomeRequest {
         if (description == null || category == null || amount == null || receivedDate == null) {
-            throw new InvalidExpenseRequestException();
+            throw new InvalidRequestException();
         }
     }
 
@@ -22,7 +22,7 @@ public record CreateIncomeRequest(String description, String category, String am
     public static CreateIncomeRequest fromJson(JsonNode json) {
         if (json == null || !json.isObject() || json.size() != FIELDS.size()
                 || FIELDS.stream().anyMatch(field -> !json.path(field).isString())) {
-            throw new InvalidExpenseRequestException();
+            throw new InvalidRequestException();
         }
         return new CreateIncomeRequest(json.get("description").stringValue(),
                 json.get("category").stringValue(), json.get("amount").stringValue(),
